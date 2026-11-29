@@ -1,10 +1,12 @@
 import {
 	type ActiveView,
 	type CanvasSelection,
-	type PublishContextInput,
-	type PageSelection,
 	LIVE_CONTEXT_MAX_BLOCKS,
 	LIVE_CONTEXT_MAX_SHAPES,
+	LIVE_CONTEXT_SEQUENCE_TTL_MS,
+	LIVE_CONTEXT_TTL_MS,
+	type PageSelection,
+	type PublishContextInput,
 } from "../schemas";
 
 export const CONTEXT_REPORT_DELAY_MS = 300;
@@ -53,10 +55,13 @@ export class LiveContextTracker {
 	private pendingAt = 0;
 	private pendingDelay = CONTEXT_REPORT_DELAY_MS;
 	private flight: Promise<void> | null = null;
+	// Redis stores one view per user and tab across workspaces. Even a lost
+	// response may have published it, until a newer clear is accepted or it expires.
+	private possibleViewExpiresAt = 0;
 	onChange: ((delayMs: number) => void) | undefined;
 	constructor(
 		private readonly userId: string,
-		private readonly send: (input: PublishContextInput) => Promise<unknown>,
+		private readonly send: (input: PublishContextInput) => Promise<boolean>,
 		private readonly now = Date.now,
 		sessionId = crypto.randomUUID(),
 	) {
@@ -199,8 +204,10 @@ export class LiveContextTracker {
 		this.changedAt = this.now();
 		this.queue();
 	}
-	heartbeat() {
-		this.queue();
+	heartbeat(activeWorkspaceId = this.route?.workspaceId) {
+		if (this.route && this.route.workspaceId !== activeWorkspaceId) return;
+		if (this.view || this.now() < this.possibleViewExpiresAt)
+			this.queue(activeWorkspaceId);
 	}
 	private queue(
 		workspaceId = this.route?.workspaceId,
@@ -229,15 +236,26 @@ export class LiveContextTracker {
 	flush(): Promise<void> {
 		if (this.flight) return this.flight;
 		if (!this.pending) return Promise.resolve();
-		const input = {
-			...this.pending,
-			contextAgeMs:
-				this.pending.contextAgeMs + Math.max(0, this.now() - this.pendingAt),
-		};
+		const report = this.pending;
 		this.pending = null;
+		// Check at dispatch: navigation may cancel an unsent view, or a clear
+		// may have succeeded while a second empty report was queued behind it.
+		if (!report.view && this.now() >= this.possibleViewExpiresAt)
+			return Promise.resolve();
+		const input = {
+			...report,
+			contextAgeMs:
+				report.contextAgeMs + Math.max(0, this.now() - this.pendingAt),
+		};
+		if (input.view)
+			this.possibleViewExpiresAt = Math.max(
+				this.possibleViewExpiresAt,
+				input.reportedAt + LIVE_CONTEXT_SEQUENCE_TTL_MS + LIVE_CONTEXT_TTL_MS,
+			);
 		this.flight = (async () => {
 			try {
-				await this.send(input);
+				const accepted = await this.send(input);
+				if (accepted && !input.view) this.possibleViewExpiresAt = 0;
 			} catch {
 				/* Context is optional; never block editing. */
 			}

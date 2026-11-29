@@ -27,6 +27,7 @@ test("native tldraw selections and page changes report context, survive blur, an
 	const calls: PublishContextInput[] = [];
 	const tracker = new LiveContextTracker("user", async (input) => {
 		calls.push(input);
+		return true;
 	});
 	const canvasId = crypto.randomUUID();
 	tracker.navigate({ workspaceId: "workspace", pageId: null, canvasId });
