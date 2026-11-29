@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useContext, useMemo } from "react";
-import { navigateWithDrafts } from "./draft-navigation-machine";
+import {
+	navigateWithDrafts,
+	refreshWithDrafts,
+} from "./draft-navigation-machine";
 import { getBrowserSessionRecovery } from "./session-recovery";
 import { WorkspaceNavigationContext } from "./workspace-navigation";
 
@@ -40,7 +43,7 @@ export function useDraftSafeRouter() {
 			},
 			refresh: () => {
 				if (getBrowserSessionRecovery()?.getSnapshot().blocked) return;
-				void navigateWithDrafts(() => router.refresh());
+				void refreshWithDrafts(() => router.refresh());
 			},
 		}),
 		[router, embedded],

@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { setImmediate as settle } from "node:timers/promises";
+import { cleanup, renderHook } from "@testing-library/react";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { createElement } from "react";
 import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
 import { installDraftLifecycle } from "./draft-lifecycle";
 import { draftRegistry } from "./draft-registry";
-import { navigateWithDrafts } from "./use-draft-safe-router";
+import {
+	navigateWithDrafts,
+	useDraftSafeRouter,
+} from "./use-draft-safe-router";
 
 function navigationFixture() {
 	installTestDom();
@@ -74,7 +80,81 @@ let f: ReturnType<typeof navigationFixture>;
 beforeEach(() => {
 	f = navigationFixture();
 });
-afterEach(() => f.cleanup());
+afterEach(() => {
+	cleanup();
+	return f.cleanup();
+});
+
+function renderRouter() {
+	const router = {
+		bfcacheId: "navigation-test",
+		push: (url: string) => f.visits.push(url),
+		refresh: () => f.visits.push("refresh"),
+		replace() {},
+		prefetch() {},
+		back() {},
+		forward() {},
+	};
+	return renderHook(useDraftSafeRouter, {
+		wrapper: ({ children }) =>
+			createElement(AppRouterContext.Provider, { value: router }, children),
+	}).result.current;
+}
+
+test("push then refresh dispatches both in order once the local draft saves", async () => {
+	const router = renderRouter();
+	router.push("/");
+	router.refresh();
+	expect(f.visits).toEqual([]);
+	for (const write of f.writes) write.resolve();
+	await settle();
+	expect(f.visits).toEqual(["/", "refresh"]);
+	expect(f.writes).toHaveLength(1);
+});
+
+test("push then refresh runs immediately when drafts are already saved", () => {
+	f.setDurable(true);
+	const router = renderRouter();
+	router.push("/");
+	router.refresh();
+	expect(f.visits).toEqual(["/", "refresh"]);
+	expect(f.writes).toHaveLength(0);
+});
+
+test("a failed local save drops the push and its refresh", async () => {
+	const router = renderRouter();
+	router.push("/");
+	router.refresh();
+	for (const write of f.writes) write.reject(new Error("quota"));
+	await settle();
+	expect(f.visits).toEqual([]);
+	expect(draftRegistry.hasVolatileChanges()).toBe(true);
+	router.push("/retry");
+	f.writes.at(-1)?.resolve();
+	await settle();
+	expect(f.visits).toEqual(["/retry"]);
+});
+
+test("a newer destination retires the previous push and its refresh", async () => {
+	const router = renderRouter();
+	router.push("/first");
+	router.refresh();
+	router.push("/latest");
+	for (const write of f.writes) write.resolve();
+	await settle();
+	expect(f.visits).toEqual(["/latest"]);
+});
+
+test("standalone refreshes share a pending save and run once", async () => {
+	const router = renderRouter();
+	router.refresh();
+	router.refresh();
+	expect(f.visits).toEqual([]);
+	expect(f.writes).toHaveLength(1);
+	f.writes[0].resolve();
+	await settle();
+	expect(f.visits).toEqual(["refresh"]);
+});
 
 test("a pending link cannot overtake a newer router destination when their saves finish in reverse", async () => {
 	f.link("A").click();
@@ -187,6 +267,7 @@ test.each(["unmount", "pagehide"])(
 	"%s retires pending navigation and still flushes drafts",
 	async (event) => {
 		const first = f.command("A");
+		renderRouter().refresh();
 		if (event === "unmount") f.uninstall();
 		else window.dispatchEvent(new Event("pagehide"));
 		expect(await first).toBe(false);
