@@ -1,8 +1,7 @@
 "use client";
-import { pageDocumentStorageKey, downloadPageRecovery } from "./recovery-files";
-import { encodeRecoveryUpdate } from "../update-encoding";
 
 import { HocuspocusProvider } from "@hocuspocus/provider";
+import { toPromise } from "xstate";
 import * as Y from "yjs";
 import { apiClient } from "@/client";
 import { draftRegistry } from "@/client/draft-registry";
@@ -12,17 +11,23 @@ import { openDocumentSession } from "../contracts";
 import {
 	DOCUMENT_META,
 	DOCUMENT_SCHEMA_VERSION,
-	pageDocumentName,
 	type DocumentResetReason,
+	pageDocumentName,
 } from "../model";
-import { receiptCoversDocument, type PersistenceReceipt } from "../receipt";
+import { type PersistenceReceipt, receiptCoversDocument } from "../receipt";
+import { encodeRecoveryUpdate } from "../update-encoding";
 import {
+	createGenerationChange,
+	type GenerationOutcome,
+	type LoadedGeneration,
+} from "./generation-change-machine";
+import {
+	documentCacheKey,
 	LocalDocumentStore,
 	loadDocumentHead,
-	documentCacheKey,
-	advanceDocumentGeneration,
 	saveDocumentReceipt,
 } from "./local-store";
+import { downloadPageRecovery, pageDocumentStorageKey } from "./recovery-files";
 
 export type DocumentSnapshot = {
 	generation: number;
@@ -75,13 +80,16 @@ export class PageDocumentSession {
 	private started = performance.now();
 	private disposed = false;
 	private loaded = false;
+	private opening?: Promise<void>;
 	private initialGrant?: {
 		startedAt: number;
 		result: Promise<{ token: string; generation: number } | null>;
 	};
 	private flushOnSync = false;
-	private generationFlight: Promise<void> | null = null;
-	private refreshFlight: Promise<void> | null = null;
+	private generationChange: {
+		verified?: number;
+		finished: Promise<GenerationOutcome>;
+	} | null = null;
 	private receipt: PersistenceReceipt | null = null;
 	readonly identity;
 	constructor(
@@ -172,7 +180,15 @@ export class PageDocumentSession {
 			});
 		}
 	}
-	async start() {
+	start() {
+		if (this.loaded || this.disposed) return Promise.resolve();
+		if (!this.opening)
+			this.opening = this.open().finally(() => {
+				this.opening = undefined;
+			});
+		return this.opening;
+	}
+	private async open() {
 		try {
 			// Fetch permission alongside local recovery and the socket handshake.
 			if (!this.snapshot.paused && globalThis.navigator?.onLine !== false) {
@@ -256,9 +272,13 @@ export class PageDocumentSession {
 			return;
 		const doc = this.doc;
 		const generation = this.snapshot.generation;
+		let provider: HocuspocusProvider | null = null;
 		const current = () =>
-			this.doc === doc && !this.disposed && !this.snapshot.restoring;
-		this.provider = new HocuspocusProvider({
+			this.provider === provider &&
+			this.doc === doc &&
+			!this.disposed &&
+			!this.snapshot.restoring;
+		provider = new HocuspocusProvider({
 			url: this.options.url,
 			name: pageDocumentName(
 				this.options.workspaceId,
@@ -280,8 +300,8 @@ export class PageDocumentSession {
 						: await this.requestSession();
 				if (!current()) throw new Error("Document session changed");
 				if (result.generation !== generation) {
-					await this.adoptGeneration(result.generation);
-					throw new Error("Document restored");
+					await this.changeGeneration(result.generation);
+					throw new Error("Document session changed");
 				}
 				return result.token;
 			},
@@ -370,97 +390,119 @@ export class PageDocumentSession {
 				}
 			},
 		});
+		this.provider = provider;
 	}
 	/** Only the authenticated HTTP response may select a new document generation. */
-	refreshGeneration = (): Promise<void> => {
-		this.initialGrant = undefined;
-		if (this.refreshFlight) return this.refreshFlight;
-		this.refreshFlight = (async () => {
-			try {
-				const result = await this.requestSession();
-				await this.adoptGeneration(result.generation);
-			} catch {
-				this.publish({
-					error:
-						"The updated page could not be opened. Your previous copy is preserved. Retry when connected.",
-				});
-			}
-		})().finally(() => {
-			this.refreshFlight = null;
-		});
-		return this.refreshFlight;
+	refreshGeneration = async (): Promise<void> => {
+		await this.changeGeneration();
 	};
-	private async adoptGeneration(generation: number): Promise<void> {
-		if (this.generationFlight) {
-			await this.generationFlight;
-			return this.adoptGeneration(generation);
+
+	private changeGeneration(verified?: number): Promise<GenerationOutcome> {
+		if (this.disposed) return Promise.resolve("unchanged");
+		if (verified === undefined) this.initialGrant = undefined;
+		const active = this.generationChange;
+		if (active) {
+			// Duplicate notifications share the HTTP check. A different grant or
+			// an explicit refresh during a token-driven switch runs after it.
+			if (active.verified === verified) return active.finished;
+			return active.finished.then(() => {
+				if (verified !== undefined && verified <= this.snapshot.generation)
+					return "unchanged";
+				return this.changeGeneration(verified);
+			});
 		}
-		if (this.disposed || generation === this.snapshot.generation) return;
-		if (generation < this.snapshot.generation)
-			throw new Error(
-				"The server document is older than the cached generation.",
-			);
-		this.generationFlight = (async () => {
-			this.publish({ restoring: true, connected: false, saved: false });
-			this.provider?.disconnect();
-			try {
-				await this.local.flush();
-				const previous = this.doc;
-				const head = await advanceDocumentGeneration(
-					this.identity.key,
-					this.snapshot.generation,
-					generation,
-					this.snapshot.ready ? Y.encodeStateAsUpdate(previous) : null,
-				);
-				if (this.disposed) return;
-				const nextDoc = new Y.Doc();
-				const nextLocal = this.createLocal(nextDoc, generation);
-				try {
-					await nextLocal.load();
-				} catch (error) {
-					nextLocal.destroy();
-					nextDoc.destroy();
-					throw error;
+		if (verified === this.snapshot.generation)
+			return Promise.resolve("unchanged");
+		const actor = createGenerationChange({
+			key: this.identity.key,
+			verify: async () => {
+				const generation = verified ?? (await this.requestSession()).generation;
+				// A refresh may overlap initial IndexedDB replay. Only the loaded
+				// document can tell us which generation and edits to archive.
+				await this.start();
+				if (!this.loaded)
+					throw new Error("The current page could not be loaded");
+				return generation;
+			},
+			current: () => ({
+				doc: this.doc,
+				local: this.local,
+				generation: this.snapshot.generation,
+				ready: this.snapshot.ready,
+			}),
+			createLocal: (doc, generation) => this.createLocal(doc, generation),
+			disconnect: () => {
+				this.publish({ restoring: true, connected: false, saved: false });
+				this.provider?.disconnect();
+			},
+			install: this.installGeneration,
+			reconnect: () => {
+				this.publish({ restoring: false });
+				this.connect();
+			},
+			fail: (step) => {
+				if (step === "verification") {
+					this.publish({
+						error:
+							"The updated page could not be opened. Your previous copy is preserved. Retry when connected.",
+					});
+					return;
 				}
+				// Keep the old document for recovery. Its retired connection can
+				// still receive a late authentication failure or save receipt.
 				this.provider?.destroy();
 				this.provider = null;
-				this.local.destroy();
-				previous.off("update", this.onUpdate);
-				this.doc = nextDoc;
-				this.receipt = null;
-				this.local = nextLocal;
 				this.publish({
-					generation,
-					recoveries: head.recoveries,
-					resetReason: null,
-					ready: false,
-					initializing: true,
-					readySource: null,
-					revision: 0,
-					tasksRevision: 0,
-					linksRevision: 0,
-					error: null,
-				});
-				this.doc.on("update", this.onUpdate);
-				this.ready("cache");
-				this.checkCachedEdits(head.receipts?.[generation]);
-				previous.destroy();
-			} catch (error) {
-				this.publish({
-					error:
-						"The previous copy could not be saved in this browser. Keep this tab open, download your drafts, and retry.",
+					restoring: false,
 					storageError: true,
+					error:
+						step === "archive"
+							? "The previous copy could not be saved in this browser. Keep this tab open, download your drafts, and retry."
+							: "Your previous copy is preserved. Retry to load the restored page.",
 				});
-				throw error;
-			} finally {
-				this.publish({ restoring: false });
-			}
-			this.connect();
-		})().finally(() => {
-			this.generationFlight = null;
+			},
 		});
-		return this.generationFlight;
+		const finished = toPromise(actor).finally(() => {
+			this.generationChange = null;
+		});
+		this.generationChange = { verified, finished };
+		actor.start();
+		return finished;
 	}
+	private installGeneration = ({
+		doc,
+		local,
+		generation,
+		recoveries,
+		receipt,
+	}: LoadedGeneration) => {
+		const previous = this.doc;
+		this.provider?.destroy();
+		this.provider = null;
+		this.local.destroy();
+		previous.off("update", this.onUpdate);
+		this.doc = doc;
+		this.local = local;
+		this.receipt = null;
+		this.publish({
+			generation,
+			recoveries,
+			resetReason: null,
+			ready: false,
+			initializing: true,
+			readySource: null,
+			revision: 0,
+			tasksRevision: 0,
+			linksRevision: 0,
+			error: null,
+			storageError: false,
+		});
+		doc.on("update", this.onUpdate);
+		this.ready("cache");
+		this.checkCachedEdits(receipt);
+		previous.destroy();
+	};
+
 	async recoveryDownload(generation = this.snapshot.recoveries[0]) {
 		if (
 			generation === undefined ||
@@ -481,6 +523,7 @@ export class PageDocumentSession {
 			paused: false,
 			error: this.snapshot.storageError ? this.snapshot.error : null,
 		});
+		if (this.snapshot.restoring) return;
 		if (this.provider) {
 			// connect() can return early while a socket is still closing after pause.
 			this.provider.configuration.websocketProvider.shouldConnect = true;
@@ -518,10 +561,11 @@ export class PageDocumentSession {
 	retry = async () => {
 		if (!this.loaded) return this.start();
 		await this.local.flush();
-		await this.refreshGeneration();
-		if (this.snapshot.storageError) return;
-		this.publish({ error: null, storageError: false });
 		this.flushOnSync = true;
+		const outcome = await this.changeGeneration();
+		if (outcome !== "unchanged" || this.snapshot.storageError) return;
+		this.publish({ error: null, storageError: false });
+		if (this.snapshot.paused || this.snapshot.restoring) return;
 		if (this.provider) {
 			this.provider.disconnect();
 			this.provider.configuration.websocketProvider.shouldConnect = true;
@@ -566,12 +610,7 @@ export class PageDocumentSession {
 		}
 		// A page can be reopened while IndexedDB is still flushing. Keep that
 		// session attached, and retain failed writes in the cache for recovery.
-		if (
-			!canDispose() ||
-			!this.snapshot.locallySaved ||
-			this.generationFlight ||
-			this.refreshFlight
-		)
+		if (!canDispose() || !this.snapshot.locallySaved || this.generationChange)
 			return false;
 		this.disposed = true;
 		this.initialGrant = undefined;
