@@ -1,3 +1,4 @@
+import { parseImagePreviewWidth } from "@/features/pages/image-previews";
 import { readAttachmentResponse } from "@/features/pages/lib/attachment-response";
 import { getServer } from "@/server";
 
@@ -36,6 +37,11 @@ export async function GET(
 						}),
 					},
 				});
-			return readAttachmentResponse(ctx, key, req.headers.get("if-none-match"));
+			return readAttachmentResponse(
+				ctx,
+				key,
+				req.headers.get("if-none-match"),
+				parseImagePreviewWidth(new URL(req.url).searchParams.get("width")),
+			);
 		})(req);
 }

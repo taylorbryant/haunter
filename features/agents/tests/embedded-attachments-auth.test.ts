@@ -5,6 +5,7 @@ import { createUploadRouter } from "@beignet/core/uploads";
 import { createTestApp } from "@beignet/web/testing";
 import type { AppContext } from "@/app-context";
 import { AttachmentUpload } from "@/features/pages/uploads";
+import { parseImagePreviewWidth } from "@/features/pages/image-previews";
 import { canReadAttachment } from "@/features/pages/lib/attachment-access";
 import { readAttachmentResponse } from "@/features/pages/lib/attachment-response";
 import * as schema from "@/infra/db/schema";
@@ -115,11 +116,16 @@ test.each(["edit", "view"] as const)(
 					path: "/api/files/*key",
 				})
 				.handle(({ ctx, req }) =>
-					readAttachmentResponse(ctx, key, req.headers.get("if-none-match")),
+					readAttachmentResponse(
+						ctx,
+						key,
+						req.headers.get("if-none-match"),
+						parseImagePreviewWidth(new URL(req.url).searchParams.get("width")),
+					),
 				);
-			const get = (token = session.token, etag?: string) =>
+			const get = (token = session.token, etag?: string, query = "") =>
 				read(
-					new Request(`http://beignet.test/api/files/${key}`, {
+					new Request(`http://beignet.test/api/files/${key}${query}`, {
 						headers: {
 							authorization: `HaunterEmbed ${token}`,
 							...(etag && { "if-none-match": etag }),
@@ -131,6 +137,13 @@ test.each(["edit", "view"] as const)(
 			const etag = first.headers.get("etag");
 			if (!etag) throw new Error("Missing private image validator");
 			expect((await get(session.token, etag)).status).toBe(304);
+			const preview = await get(session.token, etag, "?width=288");
+			expect(preview.status).toBe(200);
+			const previewTag = preview.headers.get("etag");
+			if (!previewTag) throw new Error("Missing preview validator");
+			expect((await get(session.token, previewTag, "?width=288")).status).toBe(
+				304,
+			);
 			expect((await get(legacy.token)).status).toBe(200);
 			for (const invalid of [
 				`pages/other/${f.page.id}/notes.txt`,
@@ -144,9 +157,15 @@ test.each(["edit", "view"] as const)(
 				new Date().toISOString(),
 			);
 			expect((await get(session.token, etag)).status).toBe(404);
+			expect((await get(session.token, previewTag, "?width=288")).status).toBe(
+				404,
+			);
 			expect((await request()).status).toBe(403);
 			await f.database.db.delete(schema.oauthConsent);
 			expect((await get(session.token, etag)).status).toBe(401);
+			expect((await get(session.token, previewTag, "?width=288")).status).toBe(
+				401,
+			);
 			expect((await request()).status).toBe(401);
 		} finally {
 			await app.stop();

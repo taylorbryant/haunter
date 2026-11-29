@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import type { AppContext } from "@/app-context";
 import { ATTACHMENT_CONTENT_TYPES, safeAttachmentName } from "../attachments";
+import type { ImagePreviewWidth } from "../image-previews";
 import { canReadAttachment } from "./attachment-access";
+import { attachmentImageBody } from "./resize-attachment-image";
 
 function attachmentType(type?: string) {
 	return type && ATTACHMENT_CONTENT_TYPES.includes(type)
@@ -15,12 +17,14 @@ export async function readAttachmentResponse(
 	ctx: AppContext,
 	key: string,
 	ifNoneMatch: string | null,
+	width?: ImagePreviewWidth,
 ) {
 	if (!(await canReadAttachment(ctx, key)))
 		return new Response(null, { status: 404, headers: privateNoStore });
 
 	// Every upload gets a new key, including extensionless agent uploads.
-	const tag = `"${createHash("sha256").update(key).digest("base64url")}"`;
+	const representation = width ? `${key}\0preview-v1-${width}` : key;
+	const tag = `"${createHash("sha256").update(representation).digest("base64url")}"`;
 	const imageHeaders = {
 		"cache-control": "private, no-cache",
 		etag: `W/${tag}`,
@@ -47,11 +51,12 @@ export async function readAttachmentResponse(
 	const name = safeAttachmentName(
 		object.metadata?.filename ?? key.split("/").at(-1) ?? "attachment",
 	);
-	return new Response(object.stream(), {
+	const { body, size, retry } = await attachmentImageBody(object, width);
+	return new Response(body, {
 		headers: {
-			...(image ? imageHeaders : privateNoStore),
+			...(image && !retry ? imageHeaders : privateNoStore),
 			"content-type": mimeType,
-			"content-length": String(object.size),
+			"content-length": String(size),
 			"content-disposition": `${image ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name).replace(/'/g, "%27")}`,
 			"x-content-type-options": "nosniff",
 			"content-security-policy": "sandbox; default-src 'none'",

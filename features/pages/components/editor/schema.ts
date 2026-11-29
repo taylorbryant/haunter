@@ -22,6 +22,7 @@ import {
 import { mountCodeBlockMenu } from "./code-block-menu";
 import { getHaunterHighlighter } from "./code-theme";
 import { dividerBlockSpec } from "./divider-block";
+import { privateImageBlock } from "./private-image-block";
 import { mentionSpec } from "./mention";
 import { mountMermaidCodeBlock } from "./mermaid-code-block";
 import { pageLinkBlockSpec } from "./page-link-block";
@@ -336,6 +337,7 @@ const codeBlockSpec: typeof baseCodeBlockSpec = {
 export const editorSchema = BlockNoteSchema.create({
 	blockSpecs: {
 		...baseBlockSpecs,
+		image: privateImageBlock,
 		heading: haunterHeadingBlockSpec,
 		codeBlock: codeBlockSpec,
 		task: taskBlockSpec(),
