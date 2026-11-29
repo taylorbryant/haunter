@@ -1,20 +1,19 @@
 import type { PageMeta } from "@/features/pages/schemas";
 
-const loadEditor = () =>
-	import("@/features/pages/components/editor/haunter-editor");
+import { loadPageBody } from "../components/lazy-page-body";
 
 /** Load code on intent. The confirmed page still owns the collaboration session. */
 export function warmPageEditor() {
 	void Promise.all([
 		import("@/features/documents/client/session"),
-		loadEditor(),
+		loadPageBody(),
 	]).catch(() => undefined);
 }
 
-/** Give the title and document setup the first download slots on a new page. */
+/** Start document setup before the editor competes with the create request. */
 export function warmNewPage() {
-	void import("@/features/pages/components/page-editor")
-		.then(loadEditor)
+	void import("@/features/documents/client/session")
+		.then(loadPageBody)
 		.catch(() => undefined);
 }
 
@@ -22,8 +21,6 @@ export function warmNewPage() {
 export async function preloadCreatedPageDocument(page: PageMeta) {
 	const url = process.env.NEXT_PUBLIC_COLLABORATION_URL;
 	if (typeof window === "undefined" || !url) return;
-	// Once the write completes, the body download can overlap route navigation.
-	void loadEditor().catch(() => undefined);
 	const { acquirePageDocument } = await import(
 		"@/features/documents/client/session"
 	);
