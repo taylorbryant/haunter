@@ -19,6 +19,7 @@ import { invalidateWorkspaceSearch } from "@/features/search/client/queries";
 import { apiClient } from "@/client";
 import { draftRegistry } from "@/client/draft-registry";
 import { getBrowserSessionRecovery } from "@/client/session-recovery";
+import { useProtectedRequestsEnabled } from "@/components/session-recovery-provider";
 import { useCurrentUser } from "@/components/app-session-provider";
 import { Button } from "@/components/ui/button";
 import { useDurableDraftStorage } from "@/client/durable-draft-storage-provider";
@@ -192,6 +193,7 @@ function CollaborativeCanvasSurface({
 		});
 	});
 	const storage = useDurableDraftStorage<TLStoreSnapshot>();
+	const requestsEnabled = useProtectedRequestsEnabled();
 	const adapter = useRef<AuthenticatedCanvasSocket | null>(null);
 	const recovery = useRef<CanvasSyncRecovery | null>(null);
 	const receipt = useRef<string | null>(null);
@@ -235,7 +237,7 @@ function CollaborativeCanvasSurface({
 				url.searchParams.set("sessionId", query.sessionId);
 				url.searchParams.set("storeId", query.storeId);
 				return url.toString();
-			});
+			}, getBrowserSessionRecovery()?.getSnapshot().blocked);
 			adapter.current = socket;
 			return socket;
 		},
@@ -266,18 +268,20 @@ function CollaborativeCanvasSurface({
 	});
 	useEffect(() => {
 		const session = getBrowserSessionRecovery();
+		adapter.current?.setSessionPaused(
+			session?.getSnapshot().blocked ?? !requestsEnabled,
+		);
 		if (!session) return;
 		let epoch = session.epoch,
 			blocked = session.getSnapshot().blocked;
 		return session.subscribe(() => {
 			const next = session.getSnapshot().blocked;
-			if (epoch !== session.epoch || blocked !== next) {
-				epoch = session.epoch;
-				blocked = next;
-				adapter.current?.restart();
-			}
+			if (blocked !== next) adapter.current?.setSessionPaused(next);
+			else if (!next && epoch !== session.epoch) adapter.current?.retry();
+			epoch = session.epoch;
+			blocked = next;
 		});
-	}, []);
+	}, [requestsEnabled]);
 	const store = synced.status === "synced-remote" ? synced.store : null;
 	const connected =
 		synced.status === "synced-remote" && synced.connectionStatus === "online";
@@ -288,10 +292,7 @@ function CollaborativeCanvasSurface({
 			store,
 			{ userId: user.id, workspaceId, resourceId: canvasId },
 			storage,
-			() => {
-				if (adapter.current && !adapter.current.isDisposed)
-					adapter.current.restart();
-			},
+			(paused) => adapter.current?.setSessionPaused(paused),
 		);
 		recovery.current = controller;
 		if (receipt.current) controller.acknowledge(receipt.current);
@@ -433,7 +434,7 @@ function CollaborativeCanvasSurface({
 						variant="outline"
 						onClick={() => {
 							if (synced.status === "error") onRestart();
-							else adapter.current?.restart();
+							else adapter.current?.retry();
 						}}
 					>
 						Retry
