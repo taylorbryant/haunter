@@ -3,7 +3,7 @@
 import type { DehydratedState } from "@tanstack/react-query";
 import { WorkspaceShellHydration } from "@/components/workspace-shell-hydration";
 import { HouseIcon, ListTodoIcon, ShapesIcon, Trash2Icon } from "lucide-react";
-import { type ComponentProps, type ReactNode, Suspense } from "react";
+import { type ComponentProps, type ReactNode, Suspense, useState } from "react";
 import {
 	WorkspaceLink,
 	useWorkspacePathname,
@@ -128,12 +128,28 @@ function WorkspaceNavItem({
 	const { isMobile, setOpenMobile } = useSidebar();
 	const { label, Icon } = destinations[section];
 	const root = workspaceId ? `/w/${encodeURIComponent(workspaceId)}` : null;
+	const href = root ? `${root}/${section}` : "/";
+	const [prefetchHref, setPrefetchHref] = useState<string | null>(null);
+	function warmDestination() {
+		if (
+			root &&
+			section !== "home" &&
+			(pathname !== href || window.location.search)
+		) {
+			setPrefetchHref(href);
+		}
+	}
 	return (
 		<SidebarMenuItem className={className}>
 			<SidebarMenuButton
 				render={
 					<WorkspaceLink
-						href={root ? `${root}/${section}` : "/"}
+						href={href}
+						prefetch={prefetchHref === href ? true : null}
+						onPointerEnter={warmDestination}
+						onFocus={warmDestination}
+						onPointerLeave={() => setPrefetchHref(null)}
+						onBlur={() => setPrefetchHref(null)}
 						onClick={() => {
 							if (isMobile) setOpenMobile(false);
 						}}
@@ -141,7 +157,7 @@ function WorkspaceNavItem({
 				}
 				isActive={
 					root !== null &&
-					(pathname === `${root}/${section}` ||
+					(pathname === href ||
 						(section === "canvases" && pathname.startsWith(`${root}/c/`)))
 				}
 				tooltip={label}

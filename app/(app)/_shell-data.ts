@@ -1,15 +1,16 @@
 import "@beignet/core/server-only";
 
-import { dehydrate, type QueryClient } from "@tanstack/react-query";
+import {
+	dehydrate,
+	type QueryClient,
+	type QueryKey,
+} from "@tanstack/react-query";
 import { cache } from "react";
 import type { AppContext } from "@/app-context";
-import { makeQueryClient } from "@/client";
-import { getCanvasNavigationQueryOptions } from "@/features/canvases/client/queries";
+import { makeQueryClient, rq } from "@/client";
+import { getCanvasNavigation } from "@/features/canvases/contracts";
 import { getCanvasNavigationUseCase } from "@/features/canvases/use-cases";
-import {
-	getPageNavigationQueryOptions,
-	listPagesQueryOptions,
-} from "@/features/pages/client/queries";
+import { getPageNavigation, listPages } from "@/features/pages/contracts";
 import {
 	getPageNavigationUseCase,
 	listPagesUseCase,
@@ -19,15 +20,16 @@ type UseCase<TInput, TOutput> = {
 	run(args: { ctx: AppContext; input: TInput }): Promise<TOutput>;
 };
 
+// Contract keys match the browser cache without importing the editor into the layout.
 function prefetchUseCase<TInput, TOutput>(
 	queryClient: QueryClient,
-	options: { queryKey: readonly unknown[] },
+	queryKey: QueryKey,
 	useCase: UseCase<TInput, TOutput>,
 	ctx: AppContext,
 	input: TInput,
 ) {
 	return queryClient.prefetchQuery({
-		queryKey: options.queryKey,
+		queryKey,
 		queryFn: () => useCase.run({ ctx, input }),
 	});
 }
@@ -41,14 +43,14 @@ export const dehydrateWorkspaceNavigation = cache(
 			await Promise.all([
 				prefetchUseCase(
 					queryClient,
-					getPageNavigationQueryOptions(workspaceId),
+					rq(getPageNavigation).key({ path: input }),
 					getPageNavigationUseCase,
 					ctx,
 					input,
 				),
 				prefetchUseCase(
 					queryClient,
-					getCanvasNavigationQueryOptions(workspaceId),
+					rq(getCanvasNavigation).key({ path: input }),
 					getCanvasNavigationUseCase,
 					ctx,
 					input,
@@ -69,7 +71,7 @@ export async function dehydrateWorkspaceShell(
 		workspaceId && ctx.membership && ctx.tenant?.id === workspaceId
 			? prefetchUseCase(
 					tree,
-					listPagesQueryOptions(workspaceId),
+					rq(listPages).key({ path: { workspaceId } }),
 					listPagesUseCase,
 					ctx,
 					{ workspaceId },
