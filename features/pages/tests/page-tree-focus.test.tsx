@@ -20,10 +20,6 @@ import userEvent from "@testing-library/user-event";
 import { WorkspaceNavigationContext } from "@/client/workspace-navigation";
 import { CommandRegistryProvider } from "@/components/command-palette/registry";
 import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
-import {
-	getPageNavigationQueryOptions,
-	listPagesQueryOptions,
-} from "../client/queries";
 import type { PageMeta } from "../schemas";
 
 const page: PageMeta = {
@@ -65,6 +61,7 @@ mock.module("@/features/pages/client/preload-editor", () => ({
 	preloadCreatedPageDocument: async () => {},
 }));
 
+let pageQueries: typeof import("../client/queries");
 let PageTree: typeof import("../components/page-tree").PageTree;
 let Sidebar: typeof import("@/components/ui/sidebar").Sidebar;
 let SidebarProvider: typeof import("@/components/ui/sidebar").SidebarProvider;
@@ -75,6 +72,8 @@ let closingFinished: Promise<void>;
 let originalGetAnimations: PropertyDescriptor | undefined;
 beforeAll(async () => {
 	installTestDom();
+	// Next detects its browser environment when the dynamic loader is imported.
+	pageQueries = await import("../client/queries");
 	originalGetAnimations = Object.getOwnPropertyDescriptor(
 		HTMLElement.prototype,
 		"getAnimations",
@@ -144,8 +143,10 @@ function setup(
 		},
 	});
 	clients.push(client);
-	client.setQueryData(listPagesQueryOptions("a").queryKey, { items: pages });
-	client.setQueryData(getPageNavigationQueryOptions("a").queryKey, {
+	client.setQueryData(pageQueries.listPagesQueryOptions("a").queryKey, {
+		items: pages,
+	});
+	client.setQueryData(pageQueries.getPageNavigationQueryOptions("a").queryKey, {
 		favorites: [],
 		recents: [],
 	});
