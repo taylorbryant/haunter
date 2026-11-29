@@ -1,34 +1,56 @@
-import { afterEach, describe, expect, it } from "bun:test";
 import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	jest,
+	mock,
+	spyOn,
+} from "bun:test";
+import {
+	environmentManager,
+	isServer,
 	MutationObserver,
 	QueryClient,
+	QueryClientProvider,
 	QueryObserver,
+	useQuery,
 } from "@tanstack/react-query";
-import {
-	pageAgentActivityKey,
-	type CachedPageAgentActivity,
-} from "@/features/agents/client/page-activity-cache";
-import { activity } from "@/features/agents/tests/page-activity-fixture";
-import { canvasActivity } from "@/features/agents/tests/canvas-activity-fixture";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
+import * as session from "@/components/app-session-provider";
 import { canvasAgentActivityKey } from "@/features/agents/client/canvas-activity-cache";
-import { workspaceCanvasActivity, workspaceFavorites } from "../channels";
-import type { WorkspaceEventClock } from "../client/event-clock";
 import {
-	getCanvasQueryOptions,
+	type CachedPageAgentActivity,
+	pageAgentActivityKey,
+} from "@/features/agents/client/page-activity-cache";
+import { canvasActivity } from "@/features/agents/tests/canvas-activity-fixture";
+import { activity } from "@/features/agents/tests/page-activity-fixture";
+import {
 	getCanvasMetadataQueryOptions,
 	getCanvasNavigationQueryOptions,
+	getCanvasQueryOptions,
 	listCanvasesQueryOptions,
 } from "@/features/canvases/client/queries";
 import { listNotificationsQueryOptions } from "@/features/notifications/client/queries";
 import {
-	getPageQueryOptions,
 	getPageNavigationQueryOptions,
+	getPageQueryOptions,
 	listPagesQueryOptions,
 	listPageVersionsQueryOptions,
 } from "@/features/pages/client/queries";
+import {
+	usePageListOptions,
+	usePageNavigationOptions,
+} from "@/features/pages/client/use-page-list-options";
 import { listTasksQueryOptions } from "@/features/tasks/client/queries";
+import { useTaskRefetchOptions } from "@/features/tasks/client/use-task-refetch-options";
 import { TASK_WRITE_KEY } from "@/features/tasks/client/write-state";
+import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
+import { workspaceCanvasActivity, workspaceFavorites } from "../channels";
 import { subscribeToWorkspaceChanges } from "../client/broadcasts";
+import type { WorkspaceEventClock } from "../client/event-clock";
 import { createWorkspaceRefreshGate } from "../client/refresh-gate";
 import { workspacePollingStore } from "../client/workspace-polling";
 import {
@@ -604,5 +626,136 @@ describe("workspace broadcast cache", () => {
 		response.resolve({ items: [] });
 		await until(() => f.queryClient.getQueryState(key)?.fetchStatus === "idle");
 		expect(f.removed).toEqual([]);
+	});
+});
+
+describe("mounted workspace polling", () => {
+	beforeEach(() => {
+		installTestDom();
+		jest.useFakeTimers();
+		// Query was imported before Happy DOM installed window.
+		environmentManager.setIsServer(() => false);
+		const user = spyOn(session, "useCurrentUser").mockReturnValue({
+			id: "user_1",
+			name: "Tester",
+			email: "tester@example.com",
+			image: null,
+		});
+		cleanups.push(() => user.mockRestore());
+	});
+
+	afterEach(async () => {
+		cleanup();
+		environmentManager.setIsServer(() => isServer);
+		jest.useRealTimers();
+		await uninstallTestDom();
+	});
+
+	function wrapper(client: QueryClient) {
+		return ({ children }: { children: ReactNode }) =>
+			createElement(QueryClientProvider, { client }, children);
+	}
+
+	async function advance(ms: number) {
+		await act(async () => {
+			jest.advanceTimersByTime(ms);
+		});
+	}
+
+	it("reschedules mounted page and navigation queries as their channels change", async () => {
+		const f = fixture();
+		const provider = { wrapper: wrapper(f.queryClient) };
+		const pages = mock(() => ({ items: [] }));
+		const navigation = mock(() => ({ favorites: [], recents: [] }));
+		renderHook(
+			() =>
+				useQuery({
+					...usePageListOptions("workspace_1"),
+					initialData: { items: [] },
+					queryFn: pages,
+				}),
+			provider,
+		);
+		renderHook(
+			() =>
+				useQuery({
+					...usePageNavigationOptions("workspace_1"),
+					initialData: { favorites: [], recents: [] },
+					queryFn: navigation,
+				}),
+			provider,
+		);
+		const fetches = () => [
+			pages.mock.calls.length,
+			navigation.mock.calls.length,
+		];
+
+		await advance(29_999);
+		expect(fetches()).toEqual([0, 0]);
+		await advance(1);
+		expect(fetches()).toEqual([1, 1]);
+
+		act(() => {
+			f.status("connected");
+			f.status("connected", workspaceFavorites.name);
+		});
+		await advance(299_999);
+		expect(fetches()).toEqual([1, 1]);
+		await advance(1);
+		expect(fetches()).toEqual([2, 2]);
+
+		act(() => f.status("blocked", workspaceFavorites.name));
+		await advance(30_000);
+		expect(fetches()).toEqual([2, 3]);
+		act(() => f.status("reconnecting"));
+		await advance(30_000);
+		expect(fetches()).toEqual([3, 4]);
+
+		act(() => {
+			f.status("connected");
+			f.status("connected", workspaceFavorites.name);
+		});
+		await advance(30_000);
+		expect(fetches()).toEqual([3, 4]);
+		act(f.unsubscribe);
+		await advance(30_000);
+		expect(fetches()).toEqual([4, 5]);
+	});
+
+	it("pauses the mounted task poll through a disconnect while a write is pending", async () => {
+		const f = fixture();
+		const tasks = mock(() => ({ items: [], hasMore: false }));
+		renderHook(
+			() =>
+				useQuery({
+					...listTasksQueryOptions("workspace_1", "open"),
+					...useTaskRefetchOptions("workspace_1"),
+					initialData: { items: [], hasMore: false },
+					queryFn: tasks,
+				}),
+			{ wrapper: wrapper(f.queryClient) },
+		);
+		act(() => f.status("connected"));
+		await advance(299_999);
+		expect(tasks).toHaveBeenCalledTimes(0);
+		await advance(1);
+		expect(tasks).toHaveBeenCalledTimes(1);
+
+		const response = deferred();
+		const write = f.writeTask("task_1", () => response.promise);
+		await advance(0); // Deliver the mutation-cache notification.
+		await advance(300_000);
+		expect(tasks).toHaveBeenCalledTimes(1);
+		act(() => f.status("reconnecting"));
+		await advance(30_000);
+		expect(tasks).toHaveBeenCalledTimes(1);
+
+		response.resolve();
+		await write;
+		await advance(0);
+		await advance(29_999);
+		expect(tasks).toHaveBeenCalledTimes(1);
+		await advance(1);
+		expect(tasks).toHaveBeenCalledTimes(2);
 	});
 });
