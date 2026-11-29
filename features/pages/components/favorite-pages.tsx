@@ -13,8 +13,8 @@ import {
 	SidebarMenuItem,
 	useSidebar,
 } from "@/components/ui/sidebar";
-import { getCanvasNavigationQueryOptions } from "@/features/canvases/client/queries";
-import { getPageNavigationQueryOptions } from "@/features/pages/client/queries";
+import { useCanvasNavigationOptions } from "@/features/canvases/client/use-canvas-list-options";
+import { usePageNavigationOptions } from "@/features/pages/client/use-page-list-options";
 import { useWorkspaceRouteSync } from "@/features/workspaces/client/use-workspace-route-sync";
 
 export function FavoriteItems({ workspaceId }: { workspaceId: string }) {
@@ -22,11 +22,11 @@ export function FavoriteItems({ workspaceId }: { workspaceId: string }) {
 	const { isMobile, setOpenMobile } = useSidebar();
 	const { synced } = useWorkspaceRouteSync(workspaceId);
 	const pageNavigationQuery = useQuery({
-		...getPageNavigationQueryOptions(workspaceId),
+		...usePageNavigationOptions(workspaceId),
 		enabled: synced,
 	});
 	const canvasNavigationQuery = useQuery({
-		...getCanvasNavigationQueryOptions(workspaceId),
+		...useCanvasNavigationOptions(workspaceId),
 		enabled: synced,
 	});
 	const favorites = [

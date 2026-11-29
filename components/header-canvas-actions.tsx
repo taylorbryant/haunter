@@ -27,13 +27,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
-	getCanvasNavigationQueryOptions,
 	getCanvasMetadataQueryOptions,
 	invalidateCanvasList,
 	invalidateCanvasNavigation,
 	setCanvasTitleInCache,
 	updateCanvasMutationOptions,
 } from "@/features/canvases/client/queries";
+import { useCanvasNavigationOptions } from "@/features/canvases/client/use-canvas-list-options";
 import {
 	type CanvasSaveState,
 	useCanvasSaveState,
@@ -65,7 +65,7 @@ export function HeaderCanvasActions() {
 		enabled: canvasId !== null && synced,
 	});
 	const navigationQuery = useQuery({
-		...getCanvasNavigationQueryOptions(workspaceId ?? ""),
+		...useCanvasNavigationOptions(workspaceId ?? ""),
 		enabled: workspaceId !== null && canvasId !== null && synced,
 	});
 	const favorite = useCanvasFavorite(workspaceId ?? "", canvasQuery.data);

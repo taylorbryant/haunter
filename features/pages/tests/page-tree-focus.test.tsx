@@ -53,6 +53,7 @@ mock.module("next/navigation", () => ({
 	useRouter: () => ({ push() {}, prefetch() {} }),
 }));
 mock.module("@/components/app-session-provider", () => ({
+	useCurrentUser: () => ({ id: "tester" }),
 	useAppSession: () => ({ workspaceRole, activeWorkspaceId: "a" }),
 }));
 mock.module("@/features/pages/client/preload-editor", () => ({

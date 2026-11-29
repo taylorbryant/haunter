@@ -24,7 +24,7 @@ import {
 	CommandList,
 	CommandShortcut,
 } from "@/components/ui/command";
-import { getPageNavigationQueryOptions } from "@/features/pages/client/queries";
+import { usePageNavigationOptions } from "@/features/pages/client/use-page-list-options";
 import { formatViewedAt } from "@/features/pages/lib/format-viewed-at";
 
 import { searchWorkspaceQueryOptions } from "@/features/search/client/queries";
@@ -69,7 +69,7 @@ export function SearchCommandDialog({
 			open && Boolean(workspaceId) && !isCommandMode && debounced.length >= 2,
 	});
 	const navigation = useQuery({
-		...getPageNavigationQueryOptions(workspaceId ?? ""),
+		...usePageNavigationOptions(workspaceId ?? ""),
 		enabled: open && Boolean(workspaceId) && term.length === 0,
 	});
 

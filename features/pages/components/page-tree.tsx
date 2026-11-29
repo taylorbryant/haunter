@@ -58,9 +58,11 @@ import { warmNewPage } from "@/features/pages/client/preload-editor";
 import {
 	createPageMutationOptions,
 	reconcileCreatedPage,
-	getPageNavigationQueryOptions,
-	listPagesQueryOptions,
 } from "@/features/pages/client/queries";
+import {
+	usePageNavigationOptions,
+	usePageListOptions,
+} from "@/features/pages/client/use-page-list-options";
 import { flushPendingPageSave } from "@/features/pages/client/save-state";
 import { usePageTreeRename } from "@/features/pages/client/use-page-tree-rename";
 import { usePageTreeMove } from "@/features/pages/client/use-page-tree-move";
@@ -228,11 +230,11 @@ export function PageTree({
 	const canEdit = useCanEditWorkspace();
 	const { synced } = useWorkspaceRouteSync(workspaceId);
 	const pagesQuery = useQuery({
-		...listPagesQueryOptions(workspaceId),
+		...usePageListOptions(workspaceId),
 		enabled: synced,
 	});
 	const navigationQuery = useQuery({
-		...getPageNavigationQueryOptions(workspaceId),
+		...usePageNavigationOptions(workspaceId),
 		enabled: synced,
 	});
 	const createMutation = useMutation({

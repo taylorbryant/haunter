@@ -74,14 +74,15 @@ export function hasPendingTaskWrite(
 	);
 }
 
-export function taskAwareRefetchOptions(queryClient: QueryClient) {
+export function taskAwareRefetchOptions(
+	queryClient: QueryClient,
+	pollInterval: () => number | false = protectedRefetchInterval,
+) {
 	return {
 		refetchOnMount: (query: CachedQuery) =>
 			!taskWriteBlocksQuery(queryClient, query),
 		refetchInterval: (query: CachedQuery) =>
-			taskWriteBlocksQuery(queryClient, query)
-				? false
-				: protectedRefetchInterval(),
+			taskWriteBlocksQuery(queryClient, query) ? false : pollInterval(),
 		refetchOnWindowFocus: (query: CachedQuery) =>
 			!taskWriteBlocksQuery(queryClient, query),
 		refetchOnReconnect: (query: CachedQuery) =>

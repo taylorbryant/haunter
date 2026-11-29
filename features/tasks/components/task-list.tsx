@@ -90,7 +90,7 @@ export function TaskList({
 	upcomingEndDate?: string;
 }) {
 	const queryClient = useQueryClient();
-	const refetchOptions = useTaskRefetchOptions();
+	const refetchOptions = useTaskRefetchOptions(workspaceId);
 	const deviceTime = useDeviceTime();
 	const pathname = usePathname();
 	const router = useRouter();

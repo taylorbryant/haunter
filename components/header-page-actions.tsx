@@ -37,10 +37,10 @@ import {
 import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
 import { HtmlExportError } from "@/features/pages/client/html-export-error";
 import {
-	getPageNavigationQueryOptions,
 	getPageQueryOptions,
 	listPagesQueryOptions,
 } from "@/features/pages/client/queries";
+import { usePageNavigationOptions } from "@/features/pages/client/use-page-list-options";
 import { flushPendingPageSave } from "@/features/pages/client/save-state";
 import { useCachedPage } from "@/features/pages/client/use-cached-page";
 import {
@@ -85,7 +85,7 @@ export function HeaderPageActions({
 	const isMobile = useIsMobile();
 	const page = useCachedPage(pageId);
 	const navigationQuery = useQuery({
-		...getPageNavigationQueryOptions(workspaceId ?? ""),
+		...usePageNavigationOptions(workspaceId ?? ""),
 		enabled: Boolean(workspaceId && synced),
 	});
 	const favorite = usePageFavorite(workspaceId ?? "");

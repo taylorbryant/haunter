@@ -14,7 +14,7 @@ import {
 } from "@/components/workspace-screen";
 import { HomeNavigationSkeleton, HomeTasksSkeleton } from "./home-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCanvasNavigationQueryOptions } from "@/features/canvases/client/queries";
+import { useCanvasNavigationOptions } from "@/features/canvases/client/use-canvas-list-options";
 import {
 	distinctRecentItems,
 	formatHomeDate,
@@ -23,7 +23,7 @@ import {
 	type HomeNavigationItem,
 	mergeHomeNavigationItems,
 } from "@/features/home/lib/home";
-import { getPageNavigationQueryOptions } from "@/features/pages/client/queries";
+import { usePageNavigationOptions } from "@/features/pages/client/use-page-list-options";
 import { formatViewedAt } from "@/features/pages/lib/format-viewed-at";
 import { TaskList } from "@/features/tasks/components/task-list";
 
@@ -85,11 +85,9 @@ function HomeNavigationList({
 export function HomeView({ workspaceId }: { workspaceId: string }) {
 	const deviceTime = useDeviceTime();
 	const [showAllFavorites, setShowAllFavorites] = useState(false);
-	const pageNavigationQuery = useQuery(
-		getPageNavigationQueryOptions(workspaceId),
-	);
+	const pageNavigationQuery = useQuery(usePageNavigationOptions(workspaceId));
 	const canvasNavigationQuery = useQuery(
-		getCanvasNavigationQueryOptions(workspaceId),
+		useCanvasNavigationOptions(workspaceId),
 	);
 	const upcomingRange = deviceTime.ready
 		? getHomeUpcomingRange(deviceTime.today)
