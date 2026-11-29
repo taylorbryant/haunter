@@ -21,6 +21,10 @@ export function loadTaskInputParser(): Promise<TaskInputParser> {
 			loadedParser = module;
 			return module;
 		},
+		(error) => {
+			loadingParser = null;
+			throw error;
+		},
 	);
 	return loadingParser;
 }

@@ -74,43 +74,36 @@ export function TaskComposer({
 	const [parser, setParser] = useState(getLoadedTaskInputParser);
 	const ensureParser = useCallback(() => {
 		if (parser) return;
-		void loadTaskInputParser().then((module) => setParser(() => module));
+		void loadTaskInputParser().then(
+			(module) => setParser(() => module),
+			() => {
+				/* Submission retries a failed preload and reports any error. */
+			},
+		);
 	}, [parser]);
 	useEffect(() => {
 		if (text) ensureParser();
 	}, [text, ensureParser]);
 
-	const parsed: ParsedTaskInput = parser
-		? parser.parseTaskInput(text)
-		: { title: text.trim(), dueDate: null, dueTime: null, match: null };
-	const activeMatch =
-		parsed.match && parsed.match.text !== ignoredMatchText
-			? parsed.match
-			: null;
-	// A manually picked date wins over the parsed one.
-	const dueDate =
-		manualDue !== undefined
-			? manualDue.date
-			: activeMatch
-				? parsed.dueDate
-				: defaultDueDate;
-	const dueTime =
-		manualDue !== undefined
-			? manualDue.time
-			: activeMatch
-				? parsed.dueTime
-				: null;
-	const reminderOffsetMinutes =
-		manualDue !== undefined ? manualDue.reminderOffsetMinutes : null;
-	const title = activeMatch ? parsed.title : text.trim();
+	function resolveFields(parsed?: ParsedTaskInput) {
+		const inferred =
+			parsed?.match && parsed.match.text !== ignoredMatchText ? parsed : null;
+		return {
+			activeMatch: inferred?.match,
+			title: inferred?.title ?? text.trim(),
+			dueDate: manualDue
+				? manualDue.date
+				: (inferred?.dueDate ?? defaultDueDate),
+			dueTime: manualDue ? manualDue.time : (inferred?.dueTime ?? null),
+			reminderOffsetMinutes: manualDue?.reminderOffsetMinutes ?? null,
+		};
+	}
+	const preview = resolveFields(parser?.parseTaskInput(text));
+	const { activeMatch, title, dueDate, dueTime, reminderOffsetMinutes } =
+		preview;
 
 	async function submit() {
 		if (!title || pending) return;
-		if (title.length > TASK_TITLE_MAX_LENGTH) {
-			setError(TASK_TITLE_TOO_LONG_MESSAGE);
-			inputRef.current?.focus();
-			return;
-		}
 		setError(null);
 		setPending(true);
 		onPendingChange?.(true);
@@ -124,20 +117,28 @@ export function TaskComposer({
 			assigneeTouched,
 		};
 		const clearsOptimistically = mode === "compact";
-		if (clearsOptimistically) {
-			setText("");
-			setManualDue(undefined);
-			setIgnoredMatchText(null);
-			setAssigneeId(currentUserId);
-			setAssigneeTouched(false);
-		}
 		let result: TaskSubmissionResult;
 		try {
+			const fields = parser
+				? preview
+				: resolveFields((await loadTaskInputParser()).parseTaskInput(text));
+			if (fields.title.length > TASK_TITLE_MAX_LENGTH) {
+				setError(TASK_TITLE_TOO_LONG_MESSAGE);
+				inputRef.current?.focus();
+				return;
+			}
+			if (clearsOptimistically) {
+				setText("");
+				setManualDue(undefined);
+				setIgnoredMatchText(null);
+				setAssigneeId(currentUserId);
+				setAssigneeTouched(false);
+			}
 			result = await onSubmit({
-				title,
-				dueDate,
-				dueTime,
-				reminderOffsetMinutes,
+				title: fields.title,
+				dueDate: fields.dueDate,
+				dueTime: fields.dueTime,
+				reminderOffsetMinutes: fields.reminderOffsetMinutes,
 				...(submitAssigneeId !== undefined
 					? { assigneeId: submitAssigneeId }
 					: {}),

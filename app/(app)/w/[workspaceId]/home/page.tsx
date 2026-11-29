@@ -1,4 +1,5 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { dehydrateWorkspaceNavigation } from "@/app/(app)/_shell-data";
+import { dehydrate, hydrate, HydrationBoundary } from "@tanstack/react-query";
 import { cookies } from "next/headers";
 import { makeQueryClient } from "@/client";
 import { HomeView } from "@/features/home/components/home-view";
@@ -36,9 +37,10 @@ export default async function HomePage({
 	const localNow = timezone ? localDateAndTime(now, timezone) : null;
 	const upcomingRange = localNow ? getHomeUpcomingRange(localNow.date) : null;
 
-	// Favorites and recent items are loaded once by the app layout for the
-	// sidebar; the Home lists read the same cache entries.
 	await Promise.all([
+		dehydrateWorkspaceNavigation(ctx, workspaceId).then((state) =>
+			hydrate(queryClient, state),
+		),
 		...(localNow && upcomingRange
 			? [
 					queryClient.prefetchQuery(

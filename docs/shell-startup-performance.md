@@ -8,6 +8,7 @@ the task date tooling on demand, and removes a redundant first-visit refresh.
 
 ## Results
 
+The tables compare the original sidebar implementation at `9df23513` with main.
 Values are medians of three cold Chromium contexts per route and revision, with
 one excluded warmup, taken in alternating order on the same machine. Chromium
 used a 1280 × 1000 viewport, fourfold CPU slowdown, 100 ms request latency,
@@ -53,14 +54,13 @@ appeared 2.4 seconds earlier.
 
 ## What changed
 
-- **Server-rendered sidebar.** The authenticated layout now loads the page
-  tree, favorites, recent items, and the workspace list for the verified active
-  workspace and dehydrates them into the React Query cache. The sidebar renders
-  with content in the initial HTML instead of showing skeletons until hydration
-  and three API round trips completed. Home no longer repeats the navigation
-  prefetches. The tree sits in its own Suspense boundary so React hydrates the
-  route's main content first on slow devices. [Layout](../app/(app)/layout.tsx) ·
-  [Shell data](../app/(app)/_shell-data.ts) · [Sidebar](../components/workspace-sidebar.tsx)
+- **Server-rendered sidebar.** The layout starts the verified workspace's
+  page tree, favorites, recent items, and workspace list in parallel. The tree
+  and header share a streamed React Query snapshot. The workspace switcher
+  streams separately and can recover through its client query. Home reuses
+  the request's favorites and recent items while the page tree loads.
+  [Layout](../app/(app)/layout.tsx) · [Shell data](../app/(app)/_shell-data.ts) ·
+  [Sidebar](../components/workspace-sidebar.tsx)
 - **Task date tooling loads on demand.** The Today list rendered the inline
   task composer, whose static import of chrono-node undid the lazy loading the
   create dialog already had, and every task row imported the calendar picker.
@@ -68,7 +68,9 @@ appeared 2.4 seconds earlier.
   parsing and the calendar before any of it could be used. The composer now
   loads the parser when its input gains focus or receives text, and the due date
   picker loads its calendar body when a trigger is hovered, focused, or opened.
-  The trigger chips and the composer input still render on the server.
+  Submission waits for the parser before saving the title and due date.
+  A failed download preserves the draft for retry. The trigger chips and the
+  composer input still render on the server.
   [Parser loader](../features/tasks/client/task-input-parser.ts) ·
   [Picker](../components/due-date-picker.tsx)
 - **No first-visit route refresh.** Storing the device time zone cookie used to
@@ -79,6 +81,13 @@ appeared 2.4 seconds earlier.
 
 ## Verification
 
+- To isolate the page tree's effect on opening a note, two local production
+  builds used the same disposable fixture with a 2,000 ms delay injected into
+  the page-list query. Across three alternating requests per build after
+  warmup, the median time to receive the note title in streamed HTML fell from
+  2,023 ms at `9df23513` to 22 ms. The revised build streamed the tree at
+  2,017 ms. Chromium also opened an editable note and recovered the workspace
+  switcher after an injected server-side workspace-list failure.
 - A browser run against the candidate preview confirmed the page tree, page
   titles, and workspace name in the server HTML; typing in the editor persisted;
   a task's due date picker opened with its calendar after loading three chunks on

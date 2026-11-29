@@ -1,5 +1,7 @@
 "use client";
 
+import type { DehydratedState } from "@tanstack/react-query";
+import { WorkspaceShellHydration } from "@/components/workspace-shell-hydration";
 import { HouseIcon, ListTodoIcon, ShapesIcon, Trash2Icon } from "lucide-react";
 import { type ComponentProps, type ReactNode, Suspense } from "react";
 import {
@@ -36,6 +38,7 @@ const destinations = {
 /** Shared workspace chrome. Each host supplies its available account controls. */
 export function WorkspaceSidebar({
 	workspaceId,
+	shellState,
 	workspaceSwitcher,
 	headerActions,
 	utilityActions,
@@ -46,6 +49,7 @@ export function WorkspaceSidebar({
 	className,
 }: {
 	workspaceId: string | null;
+	shellState?: Promise<DehydratedState>;
 	workspaceSwitcher: ReactNode;
 	headerActions?: ReactNode;
 	utilityActions?: ReactNode;
@@ -81,13 +85,11 @@ export function WorkspaceSidebar({
 				</SidebarHeader>
 				<SidebarContent>
 					{workspaceId ? (
-						// The server renders the tree with its data. Its own Suspense
-						// boundary lets React hydrate it after the main content, so the
-						// editor or list on the right becomes interactive first on slow
-						// devices while the rendered tree stays visible throughout.
 						<Suspense fallback={<PageTreeFallback />}>
-							<FavoriteItems workspaceId={workspaceId} />
-							<PageTree {...pageTreeProps} workspaceId={workspaceId} />
+							<WorkspaceShellHydration state={shellState}>
+								<FavoriteItems workspaceId={workspaceId} />
+								<PageTree {...pageTreeProps} workspaceId={workspaceId} />
+							</WorkspaceShellHydration>
 						</Suspense>
 					) : null}
 					{workspaceId || utilityActions ? (

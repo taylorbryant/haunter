@@ -1,6 +1,7 @@
 import "@beignet/core/server-only";
 
 import { dehydrate, type QueryClient } from "@tanstack/react-query";
+import { cache } from "react";
 import type { AppContext } from "@/app-context";
 import { makeQueryClient } from "@/client";
 import { getCanvasNavigationQueryOptions } from "@/features/canvases/client/queries";
@@ -31,44 +32,52 @@ function prefetchUseCase<TInput, TOutput>(
 	});
 }
 
-/**
- * The sidebar shows the page tree, favorites, and recent items on every
- * authenticated route. Loading them during the server render puts them in the
- * initial HTML instead of behind hydration and three more API round trips.
- *
- * Only the verified active workspace is loaded. A route for another workspace
- * stays gated until the client activates it and refreshes this layout.
- */
+// Home and the sidebar render independently, but share these two reads per request.
+export const dehydrateWorkspaceNavigation = cache(
+	async (ctx: AppContext, workspaceId: string | null) => {
+		const queryClient = makeQueryClient();
+		if (workspaceId && ctx.membership && ctx.tenant?.id === workspaceId) {
+			const input = { workspaceId };
+			await Promise.all([
+				prefetchUseCase(
+					queryClient,
+					getPageNavigationQueryOptions(workspaceId),
+					getPageNavigationUseCase,
+					ctx,
+					input,
+				),
+				prefetchUseCase(
+					queryClient,
+					getCanvasNavigationQueryOptions(workspaceId),
+					getCanvasNavigationUseCase,
+					ctx,
+					input,
+				),
+			]);
+		}
+		return dehydrate(queryClient);
+	},
+);
+
 export async function dehydrateWorkspaceShell(
 	ctx: AppContext,
 	workspaceId: string | null,
 ) {
-	const queryClient = makeQueryClient();
-	if (workspaceId && ctx.membership) {
-		const input = { workspaceId };
-		await Promise.all([
-			prefetchUseCase(
-				queryClient,
-				listPagesQueryOptions(workspaceId),
-				listPagesUseCase,
-				ctx,
-				input,
-			),
-			prefetchUseCase(
-				queryClient,
-				getPageNavigationQueryOptions(workspaceId),
-				getPageNavigationUseCase,
-				ctx,
-				input,
-			),
-			prefetchUseCase(
-				queryClient,
-				getCanvasNavigationQueryOptions(workspaceId),
-				getCanvasNavigationUseCase,
-				ctx,
-				input,
-			),
-		]);
-	}
-	return dehydrate(queryClient);
+	const tree = makeQueryClient();
+	const [navigation] = await Promise.all([
+		dehydrateWorkspaceNavigation(ctx, workspaceId),
+		workspaceId && ctx.membership && ctx.tenant?.id === workspaceId
+			? prefetchUseCase(
+					tree,
+					listPagesQueryOptions(workspaceId),
+					listPagesUseCase,
+					ctx,
+					{ workspaceId },
+				)
+			: undefined,
+	]);
+	return {
+		...navigation,
+		queries: [...navigation.queries, ...dehydrate(tree).queries],
+	};
 }

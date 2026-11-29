@@ -12,7 +12,7 @@ import {
 	useDraftSafeRouter as useRouter,
 	navigateWithDrafts,
 } from "@/client/use-draft-safe-router";
-import { useRef, useState, useTransition } from "react";
+import { use, useRef, useState, useTransition } from "react";
 import { authClient } from "@/client/auth-client";
 import { authErrorMessage, reportUserError } from "@/client/error-feedback";
 import { useAppSession } from "@/components/app-session-provider";
@@ -82,12 +82,14 @@ export function WorkspaceSwitcher({
 	initialWorkspaces,
 }: {
 	activeWorkspaceId: string | null;
-	initialWorkspaces?: readonly WorkspaceSummary[];
+	initialWorkspaces?: Promise<readonly WorkspaceSummary[]>;
 }) {
 	const router = useRouter();
 	const { isMobile, setOpenMobile } = useSidebar();
 	const appSession = useAppSession();
-	const workspacesQuery = useWorkspaces(initialWorkspaces);
+	const workspacesQuery = useWorkspaces(
+		initialWorkspaces ? use(initialWorkspaces) : undefined,
+	);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const switching = useRef(false);

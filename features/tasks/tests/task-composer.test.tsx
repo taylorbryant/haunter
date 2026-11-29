@@ -1,12 +1,15 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import * as parserLoader from "@/features/tasks/client/task-input-parser";
+import * as parser from "@/features/tasks/lib/parse-task-input";
 import { TaskComposer } from "@/features/tasks/components/task-composer";
 import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
 
 beforeEach(installTestDom);
 afterEach(async () => {
 	cleanup();
+	mock.restore();
 	await uninstallTestDom();
 });
 
@@ -33,4 +36,56 @@ test("compact task creation clears immediately and restores a rejected draft", a
 		expect((input as HTMLInputElement).value).toBe("Call Taylor"),
 	);
 	expect(view.getByRole("alert").textContent).toContain("Could not save task");
+});
+
+test("Enter waits for the first parser download before scheduling a task", async () => {
+	const download = Promise.withResolvers<typeof parser>();
+	spyOn(parserLoader, "getLoadedTaskInputParser").mockReturnValue(null);
+	spyOn(parserLoader, "loadTaskInputParser").mockReturnValue(download.promise);
+	const submit = mock(async () => ({ ok: true as const }));
+	const user = userEvent.setup({ document });
+	const view = render(
+		<TaskComposer
+			currentUserId="user_1"
+			mode="compact"
+			defaultDueDate="2026-01-01"
+			onSubmit={submit}
+		/>,
+	);
+	const text = "Call Sam tomorrow at 2";
+	await user.type(view.getByRole("textbox", { name: "Add a task" }), text);
+	await user.keyboard("{Enter}{Enter}");
+	expect(submit).not.toHaveBeenCalled();
+	const { title, dueDate, dueTime } = parser.parseTaskInput(text);
+	download.resolve(parser);
+	await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+	expect(submit).toHaveBeenCalledWith(
+		expect.objectContaining({ title, dueDate, dueTime }),
+	);
+});
+
+test("a failed parser download keeps the draft available for retry", async () => {
+	const download = Promise.withResolvers<typeof parser>();
+	spyOn(parserLoader, "getLoadedTaskInputParser").mockReturnValue(null);
+	const load = spyOn(parserLoader, "loadTaskInputParser").mockReturnValue(
+		download.promise,
+	);
+	const submit = mock(async () => ({ ok: true as const }));
+	const user = userEvent.setup({ document });
+	const view = render(
+		<TaskComposer currentUserId="user_1" mode="compact" onSubmit={submit} />,
+	);
+	const input = view.getByRole("textbox", {
+		name: "Add a task",
+	}) as HTMLInputElement;
+	const text = "Call Sam tomorrow";
+	await user.type(input, text);
+	await user.keyboard("{Enter}");
+	download.reject(new Error("Chunk unavailable"));
+	await view.findByRole("alert");
+	expect(input.value).toBe(text);
+	expect(submit).not.toHaveBeenCalled();
+	load.mockResolvedValue(parser);
+	await user.click(view.getByRole("button", { name: "Add task" }));
+	await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
 });
