@@ -1,5 +1,4 @@
 import { sessionFetch } from "@/client/session-recovery";
-import { createUploadClient } from "@beignet/core/uploads/client";
 // Type-only: the upload definition itself stays server-side.
 import type { pageUploads } from "@/features/pages/uploads";
 import {
@@ -8,10 +7,6 @@ import {
 	MAX_ATTACHMENT_BYTES,
 } from "../attachments";
 import { beginPageUpload } from "./save-state";
-
-const uploadClient = createUploadClient<typeof pageUploads>({
-	fetch: sessionFetch,
-});
 
 /**
  * Upload an editor attachment and return the app URL that serves it back.
@@ -34,6 +29,10 @@ export async function uploadPageAttachment(
 		throw new Error("Files must be 10 MB or smaller.");
 	const finish = beginPageUpload(pageId);
 	try {
+		const { createUploadClient } = await import("@beignet/core/uploads/client");
+		const uploadClient = createUploadClient<typeof pageUploads>({
+			fetch: sessionFetch,
+		});
 		const completed = await uploadClient.upload("pages.attachment", {
 			metadata: { pageId },
 			files: [

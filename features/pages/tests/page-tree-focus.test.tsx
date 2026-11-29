@@ -60,7 +60,8 @@ mock.module("@/components/app-session-provider", () => ({
 	useAppSession: () => ({ workspaceRole, activeWorkspaceId: "a" }),
 }));
 mock.module("@/features/pages/client/preload-editor", () => ({
-	preloadHaunterEditor: async () => {},
+	warmPageEditor: () => {},
+	warmNewPage: () => {},
 	preloadCreatedPageDocument: async () => {},
 }));
 

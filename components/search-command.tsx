@@ -1,17 +1,12 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
-import dynamic from "next/dynamic";
+import { reportUserError } from "@/client/error-feedback";
 import { useEffect, useState } from "react";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
-const SearchCommandDialog = dynamic(
-	() =>
-		import("@/components/search-command-dialog").then(
-			(mod) => mod.SearchCommandDialog,
-		),
-	{ ssr: false },
-);
+type DialogComponent =
+	typeof import("./search-command-dialog").SearchCommandDialog;
 
 /** Sidebar Search and its palette. Shift provides an alternative to host shortcuts. */
 export function SearchCommand({
@@ -20,6 +15,30 @@ export function SearchCommand({
 	preferShiftShortcut?: boolean;
 }) {
 	const [open, setOpen] = useState(false);
+	const [Dialog, setDialog] = useState<DialogComponent | null>(null);
+
+	useEffect(() => {
+		if (!open || Dialog) return;
+		let pending = true;
+		function cancel(event: KeyboardEvent) {
+			if (event.key === "Escape") setOpen(false);
+		}
+		window.addEventListener("keydown", cancel);
+		void import("./search-command-dialog").then(
+			({ SearchCommandDialog }) => {
+				if (pending) setDialog(() => SearchCommandDialog);
+			},
+			(error: unknown) => {
+				if (!pending) return;
+				setOpen(false);
+				reportUserError(error, "Search could not be opened. Try again.");
+			},
+		);
+		return () => {
+			pending = false;
+			window.removeEventListener("keydown", cancel);
+		};
+	}, [open, Dialog]);
 
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
@@ -54,7 +73,7 @@ export function SearchCommand({
 					</span>
 				</SidebarMenuButton>
 			</SidebarMenuItem>
-			{open ? <SearchCommandDialog open={open} onOpenChange={setOpen} /> : null}
+			{open && Dialog ? <Dialog open onOpenChange={setOpen} /> : null}
 		</>
 	);
 }

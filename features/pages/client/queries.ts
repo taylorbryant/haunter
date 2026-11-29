@@ -29,10 +29,7 @@ import type {
 	PageNavigationOutput,
 } from "@/features/pages/schemas";
 import { refreshAfterTaskWrites } from "@/features/tasks/client/refresh";
-import {
-	preloadCreatedPageDocument,
-	preloadHaunterEditor,
-} from "./preload-editor";
+import { preloadCreatedPageDocument, warmNewPage } from "./preload-editor";
 
 export function listPagesQueryOptions(workspaceId: string) {
 	return {
@@ -210,8 +207,7 @@ export function createPageMutationOptions() {
 		onMutate: () => {
 			// Load editor code alongside the write, including on touch devices
 			// where no pointer hover has warmed it. Never delay or fail creation.
-			if (typeof window !== "undefined")
-				void preloadHaunterEditor().catch(() => undefined);
+			if (typeof window !== "undefined") warmNewPage();
 		},
 	});
 }

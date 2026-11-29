@@ -186,3 +186,54 @@ test("search errors are retryable and changing workspace never displays the prev
 	expect(view.queryByText(drawing.title)).toBeNull();
 	await waitFor(() => expect(view.getByText("No results found.")).toBeTruthy());
 });
+
+test("pending searches offer only matching recent pages and yield to the server response", async () => {
+	const createdAt = "2026-10-01T00:00:00.000Z";
+	const recent = {
+		id: crypto.randomUUID(),
+		workspaceId: "a",
+		userId: "tester",
+		parentPageId: null,
+		title: "Launch notes",
+		icon: null,
+		position: 0,
+		createdAt,
+		updatedAt: createdAt,
+		deletedAt: null,
+		lastViewedAt: createdAt,
+		favoritedAt: null,
+	};
+	const pending = Promise.withResolvers<void>();
+	spyOn(globalThis, "fetch").mockImplementation(
+		Object.assign(
+			async (input: RequestInfo | URL) => {
+				const url = new URL(String(input), "http://localhost:3000");
+				if (url.pathname.endsWith("page-navigation"))
+					return Response.json({
+						favorites: [],
+						recents: [
+							recent,
+							{ ...recent, id: crypto.randomUUID(), title: "Shopping list" },
+						],
+					});
+				await pending.promise;
+				return Response.json({ items: [], nextCursor: null });
+			},
+			{ preconnect: fetch.preconnect },
+		),
+	);
+	const view = render(wrapper(client()));
+	const user = userEvent.setup({ document });
+	await view.findByText("Shopping list");
+	await user.type(view.getByRole("combobox"), "LAUNCH");
+	expect(view.getByText("Matching recent pages")).toBeTruthy();
+	expect(view.getByRole("option", { name: /Launch notes/ })).toBeTruthy();
+	expect(view.queryByText("Shopping list")).toBeNull();
+	await user.click(view.getByRole("button", { name: "Tasks" }));
+	expect(view.queryByText("Launch notes")).toBeNull();
+	await user.click(view.getByRole("button", { name: "Pages" }));
+	expect(view.getByText("Launch notes")).toBeTruthy();
+	pending.resolve();
+	await view.findByText("No results found.");
+	expect(view.queryByText("Launch notes")).toBeNull();
+});
