@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "playwright/test";
+import { parseImagePreviewWidth } from "../features/pages/image-previews";
 
 // Runs only against the disposable synthetic account from preview-mcp-editor.ts.
 const fixture = await (await fetch("http://localhost:8797/fixture")).json();
@@ -123,6 +124,12 @@ try {
 	await expect
 		.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalWidth))
 		.toBe(1);
+	assert.ok(
+		files.some(
+			(file) =>
+				file.authenticated && new URL(file.url).searchParams.has("width"),
+		),
+	);
 	await editor.evaluate((node) => {
 		const transfer = new DataTransfer();
 		transfer.items.add(
@@ -227,7 +234,11 @@ try {
 	const saved = JSON.stringify(
 		(await rpc("read_page", { format: "blocks" })).structuredContent.blocks,
 	);
-	assert.ok(!saved.includes("blob:") && !saved.includes("HaunterEmbed"));
+	assert.ok(
+		!saved.includes("blob:") &&
+			!saved.includes("HaunterEmbed") &&
+			!saved.includes("?width="),
+	);
 	assert.ok(
 		files.some(
 			(file) =>
@@ -240,7 +251,18 @@ try {
 			(file) => file.authenticated && !file.cookies && file.status === 200,
 		),
 	);
-	assert.ok(files.every((file) => !new URL(file.url).search));
+	assert.ok(
+		files.every((file) => {
+			const url = new URL(file.url);
+			const width = parseImagePreviewWidth(url.searchParams.get("width"));
+			return (
+				!url.search ||
+				(url.pathname.startsWith("/api/files/") &&
+					width &&
+					url.search === `?width=${width}`)
+			);
+		}),
+	);
 	const publicFile = files.find((file) => file.url.includes("/api/files/"));
 	assert.ok(publicFile);
 	assert.equal((await fetch(publicFile.url)).status, 404);
@@ -258,6 +280,21 @@ try {
 		)
 		.toBe(1);
 	await expect(webImage).toHaveAttribute("src", /^\/api\/files\//);
+	await web
+		.locator('.bn-editor[contenteditable="true"] img.bn-visual-media')
+		.click();
+	const popup = web.waitForEvent("popup");
+	await web.getByRole("button", { name: /download image/i }).click();
+	const original = await popup;
+	await original.waitForLoadState();
+	assert.equal(new URL(original.url()).search, "");
+	assert.equal(
+		(await (await context.request.get(original.url())).body()).toString(
+			"base64",
+		),
+		png,
+	);
+	await original.close();
 	await web.screenshot({
 		path: `${output}/web-attachments.png`,
 		fullPage: true,

@@ -1,4 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
+import sharp from "sharp";
+import type { ImagePreviewWidth } from "../image-previews";
 import { createMemoryStorage } from "@beignet/core/ports";
 import { documentFixture } from "@/features/documents/tests/helpers";
 import { readAttachmentResponse } from "../lib/attachment-response";
@@ -76,6 +78,149 @@ test("the stored MIME type determines which attachments can be cached inline", a
 			expect(response.headers.get("cache-control")).toBe("private, no-store");
 			expect(response.headers.get("etag")).toBeNull();
 		}
+	} finally {
+		await f.database.close();
+	}
+});
+
+test("display-sized previews preserve originals, authorize every hit and scope validators to the width", async () => {
+	const f = await documentFixture();
+	try {
+		const store = createMemoryStorage();
+		f.ctx.ports.storage = store;
+		const key = `pages/${f.workspaceId}/${f.page.id}/${crypto.randomUUID()}`;
+		const bytes = await sharp({
+			create: { width: 640, height: 400, channels: 4, background: "#3685a988" },
+		})
+			.png()
+			.toBuffer();
+		await store.put(key, bytes, {
+			contentType: "image/png",
+			visibility: "private",
+		});
+		const read = (width?: ImagePreviewWidth, tag: string | null = null) =>
+			readAttachmentResponse(f.ctx, key, tag, width);
+		const original = await read();
+		expect(Buffer.from(await original.arrayBuffer())).toEqual(bytes);
+		const preview = await read(160, original.headers.get("etag"));
+		expect(preview.status).toBe(200);
+		const scaled = Buffer.from(await preview.arrayBuffer());
+		expect(preview.headers.get("content-length")).toBe(String(scaled.length));
+		expect(scaled.length).toBeLessThan(bytes.length);
+		expect(await sharp(scaled).metadata()).toMatchObject({
+			width: 160,
+			height: 100,
+			format: "png",
+			hasAlpha: true,
+		});
+		const etag = preview.headers.get("etag");
+		expect(etag).toBeTruthy();
+		expect(etag).not.toBe(original.headers.get("etag"));
+		const get = spyOn(store, "get");
+		expect((await read(160, etag)).status).toBe(304);
+		expect(get).not.toHaveBeenCalled();
+		expect((await read(288, etag)).status).toBe(200);
+		expect(Buffer.from(await (await read(768)).arrayBuffer())).toEqual(bytes);
+		await f.ctx.ports.pages.setDeletedByIds(
+			f.scope,
+			[f.page.id],
+			new Date().toISOString(),
+		);
+		const stat = spyOn(store, "stat");
+		expect((await read(160, etag)).status).toBe(404);
+		expect(stat).not.toHaveBeenCalled();
+		await f.ctx.ports.pages.setDeletedByIds(f.scope, [f.page.id], null);
+		await store.delete(key);
+		expect((await read(160, etag)).status).toBe(404);
+	} finally {
+		await f.database.close();
+	}
+});
+
+test("previews use the oriented JPEG dimensions and preserve animated WebP and GIF bytes", async () => {
+	const f = await documentFixture();
+	try {
+		const store = createMemoryStorage();
+		f.ctx.ports.storage = store;
+		const key = `pages/${f.workspaceId}/${f.page.id}/${crypto.randomUUID()}`;
+		const rotated = await sharp({
+			create: { width: 120, height: 480, channels: 3, background: "purple" },
+		})
+			.jpeg()
+			.withMetadata({ orientation: 6 })
+			.toBuffer();
+		await store.put(key, rotated, {
+			contentType: "image/jpeg",
+			visibility: "private",
+		});
+		const r = await readAttachmentResponse(f.ctx, key, null, 160);
+		expect(await sharp(await r.arrayBuffer()).metadata()).toMatchObject({
+			format: "jpeg",
+			width: 160,
+			height: 40,
+		});
+		for (const format of ["webp", "gif"] as const) {
+			const frame = { width: 400, height: 100, channels: 3 as const };
+			const frames = Buffer.concat([
+				Buffer.alloc(400 * 100 * 3, 0),
+				Buffer.alloc(400 * 100 * 3, 255),
+			]);
+			const animation = await sharp(frames, {
+				raw: { ...frame, height: 200, pageHeight: 100 },
+			})
+				.toFormat(format, { delay: [100, 100] })
+				.toBuffer();
+			expect((await sharp(animation).metadata()).pages).toBe(2);
+			const animationKey = `${key}.${format}`;
+			await store.put(animationKey, animation, {
+				contentType: `image/${format}`,
+				visibility: "private",
+			});
+			expect(
+				Buffer.from(
+					await (
+						await readAttachmentResponse(f.ctx, animationKey, null, 160)
+					).arrayBuffer(),
+				),
+			).toEqual(animation);
+		}
+	} finally {
+		await f.database.close();
+	}
+});
+
+test("a preview cancels the source when streamed bytes exceed the advertised limit", async () => {
+	const f = await documentFixture();
+	try {
+		const store = createMemoryStorage();
+		f.ctx.ports.storage = store;
+		const key = `pages/${f.workspaceId}/${f.page.id}/oversized.png`;
+		await store.put(key, new Uint8Array([1]), {
+			contentType: "image/png",
+			visibility: "private",
+		});
+		const object = await store.get(key);
+		if (!object) throw new Error("Missing image fixture");
+		const chunk = new Uint8Array(64 * 1024);
+		let cancelled = false;
+		// The object reports one byte. The stream can provide more than 10 MiB.
+		let chunksLeft = 170;
+		const stream = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				if (chunksLeft-- > 0) controller.enqueue(chunk);
+				else controller.close();
+			},
+			cancel() {
+				cancelled = true;
+			},
+		});
+		spyOn(store, "get").mockResolvedValue({ ...object, stream: () => stream });
+		const response = await readAttachmentResponse(f.ctx, key, null, 288);
+		expect(response.status).toBe(413);
+		expect(response.headers.get("cache-control")).toBe("private, no-store");
+		expect(response.headers.get("etag")).toBeNull();
+		expect(cancelled).toBe(true);
+		expect(stream.locked).toBe(false);
 	} finally {
 		await f.database.close();
 	}
