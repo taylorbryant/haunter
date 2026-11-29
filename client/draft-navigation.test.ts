@@ -1,16 +1,20 @@
-import { expect, test } from "bun:test";
-import { draftRegistry, type RegisteredDraft } from "./draft-registry";
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { setImmediate as settle } from "node:timers/promises";
+import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
+import { installDraftLifecycle } from "./draft-lifecycle";
+import { draftRegistry } from "./draft-registry";
 import { navigateWithDrafts } from "./use-draft-safe-router";
 
-test("command navigation waits for the latest local commit and stops on storage failure", async () => {
+function navigationFixture() {
+	installTestDom();
+	const visits: string[] = [];
+	const writes: PromiseWithResolvers<void>[] = [];
 	let durable = false;
-	let fail = false;
-	let finish!: () => void;
-	let navigationCount = 0;
-	const draft: RegisteredDraft = {
+	const userId = "navigation-test";
+	const unregister = draftRegistry.register({
 		identity: {
-			key: "navigation-test",
-			userId: "navigation-test",
+			key: "draft",
+			userId,
 			workspaceId: "workspace",
 			resourceId: "page",
 			resourceType: "page",
@@ -26,29 +30,169 @@ test("command navigation waits for the latest local commit and stops on storage 
 			locallySaved: durable,
 		}),
 		subscribe: () => () => {},
-		pause: () => {},
-		resume: () => {},
+		pause() {},
+		resume() {},
 		flushServer: async () => false,
 		flushLocal: async () => {
-			if (fail) throw new Error("quota");
-			await new Promise<void>((resolve) => {
-				finish = resolve;
-			});
+			const write = Promise.withResolvers<void>();
+			writes.push(write);
+			await write.promise;
 			durable = true;
 		},
-	};
-	const unregister = draftRegistry.register(draft);
-	try {
-		const pending = navigateWithDrafts(() => navigationCount++);
-		expect(navigationCount).toBe(0);
-		finish();
-		expect(await pending).toBe(true);
-		expect(navigationCount).toBe(1);
-		durable = false;
-		fail = true;
-		expect(await navigateWithDrafts(() => navigationCount++)).toBe(false);
-		expect(navigationCount).toBe(1);
-	} finally {
-		unregister();
+	});
+	const uninstall = installDraftLifecycle(userId);
+	function link(name: string) {
+		const anchor = document.createElement("a");
+		anchor.href = `/w/workspace/p/${name}`;
+		document.body.append(anchor);
+		anchor.addEventListener("click", (event) => {
+			event.preventDefault();
+			visits.push(name);
+		});
+		return anchor;
 	}
+	return {
+		writes,
+		visits,
+		link,
+		uninstall,
+		setDurable(value: boolean) {
+			durable = value;
+		},
+		command: (name: string) => navigateWithDrafts(() => visits.push(name)),
+		async cleanup() {
+			unregister();
+			uninstall();
+			for (const write of writes) write.resolve();
+			await settle();
+			await uninstallTestDom();
+		},
+	};
+}
+
+let f: ReturnType<typeof navigationFixture>;
+beforeEach(() => {
+	f = navigationFixture();
 });
+afterEach(() => f.cleanup());
+
+test("a pending link cannot overtake a newer router destination when their saves finish in reverse", async () => {
+	f.link("A").click();
+	const latest = f.command("B");
+	expect(f.visits).toEqual([]);
+	f.writes[1].resolve();
+	expect(await latest).toBe(true);
+	f.writes[0].resolve();
+	await settle();
+	expect(f.visits).toEqual(["B"]);
+});
+
+test("a newer link supersedes a pending command and replays exactly once", async () => {
+	const first = f.command("A");
+	f.link("B").click();
+	expect(await first).toBe(false);
+	f.writes[0].resolve();
+	await settle();
+	expect(f.visits).toEqual([]);
+	f.writes[1].resolve();
+	await settle();
+	expect(f.visits).toEqual(["B"]);
+	expect(f.writes).toHaveLength(2);
+});
+
+test("a failed latest save leaves the page in place, even after an older save succeeds", async () => {
+	const first = f.command("A");
+	const latest = f.command("B");
+	f.writes[1].reject(new Error("quota"));
+	expect(await latest).toBe(false);
+	expect(await first).toBe(false);
+	expect(draftRegistry.hasVolatileChanges()).toBe(true);
+	f.writes[0].resolve();
+	await settle();
+	expect(f.visits).toEqual([]);
+});
+
+test("command navigation waits for the local commit and can retry after storage failure", async () => {
+	const failed = f.command("A");
+	expect(f.visits).toEqual([]);
+	f.writes[0].reject(new Error("quota"));
+	expect(await failed).toBe(false);
+	const retry = f.command("A");
+	expect(f.visits).toEqual([]);
+	f.writes[1].resolve();
+	expect(await retry).toBe(true);
+	expect(f.visits).toEqual(["A"]);
+});
+
+test("a clean link uses the original click and retires an older command", async () => {
+	const first = f.command("A");
+	f.setDurable(true);
+	f.link("B").click();
+	expect(f.visits).toEqual(["B"]);
+	expect(f.writes).toHaveLength(1);
+	expect(await first).toBe(false);
+	f.writes[0].resolve();
+	await settle();
+	expect(f.visits).toEqual(["B"]);
+});
+
+test("a clean router command supersedes a saving link and can invoke a guarded router synchronously", async () => {
+	f.link("A").click();
+	f.setDurable(true);
+	const latest = navigateWithDrafts(() => {
+		void f.command("B");
+	});
+	expect(f.visits).toEqual(["B"]);
+	expect(await latest).toBe(true);
+	f.writes[0].resolve();
+	await settle();
+	expect(f.visits).toEqual(["B"]);
+});
+
+test("a router exception rejects its caller and leaves the guard usable", async () => {
+	const failure = new Error("Router unavailable");
+	const request = navigateWithDrafts(() => {
+		throw failure;
+	});
+	f.writes[0].resolve();
+	await expect(request).rejects.toThrow("Router unavailable");
+	expect(await f.command("B")).toBe(true);
+	expect(f.visits).toEqual(["B"]);
+});
+
+test("a new-tab click leaves the pending same-tab navigation alone", async () => {
+	const first = f.command("A");
+	const other = f.link("other tab");
+	other.target = "_blank";
+	other.click();
+	f.writes[0].resolve();
+	expect(await first).toBe(true);
+	expect(f.visits).toEqual(["other tab", "A"]);
+});
+
+test.each(["removed", "repurposed"])(
+	"a %s link is not replayed after its draft saves",
+	async (change) => {
+		const original = f.link("A");
+		original.click();
+		if (change === "removed") original.remove();
+		else original.href = "/w/workspace/p/B";
+		f.writes[0].resolve();
+		await settle();
+		expect(f.visits).toEqual([]);
+	},
+);
+
+test.each(["unmount", "pagehide"])(
+	"%s retires pending navigation and still flushes drafts",
+	async (event) => {
+		const first = f.command("A");
+		if (event === "unmount") f.uninstall();
+		else window.dispatchEvent(new Event("pagehide"));
+		expect(await first).toBe(false);
+		expect(f.writes).toHaveLength(2);
+		for (const write of f.writes) write.resolve();
+		await settle();
+		expect(f.visits).toEqual([]);
+	},
+);

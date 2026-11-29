@@ -2,20 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useContext, useMemo } from "react";
-import { WorkspaceNavigationContext } from "./workspace-navigation";
-import { draftRegistry } from "./draft-registry";
+import { navigateWithDrafts } from "./draft-navigation-machine";
 import { getBrowserSessionRecovery } from "./session-recovery";
+import { WorkspaceNavigationContext } from "./workspace-navigation";
 
-/** Only local durability is required for navigation; remote saving can resume later. */
-export async function navigateWithDrafts(navigate: () => void) {
-	if (!draftRegistry.hasVolatileChanges()) {
-		navigate();
-		return true;
-	}
-	if (!(await draftRegistry.flushLocal())) return false;
-	navigate();
-	return true;
-}
+export { navigateWithDrafts };
 
 /** Cover command-driven navigation as well as the anchor lifecycle guard. */
 export function useDraftSafeRouter() {
