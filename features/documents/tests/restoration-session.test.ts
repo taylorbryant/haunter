@@ -1,31 +1,31 @@
-import { seedFixtureBody } from "@/features/documents/tests/helpers";
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import Dexie from "dexie";
-import { indexedDB, IDBKeyRange } from "fake-indexeddb";
+import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import * as Y from "yjs";
-import { PageDocumentSession } from "../client/session";
-import {
-	advanceDocumentGeneration,
-	listDocumentRecoveryCopies,
-	dismissDocumentRecoveryCopies,
-	documentCacheKey,
-	loadDocumentHead,
-	LocalDocumentStore,
-	readDocumentRecovery,
-} from "../client/local-store";
-import { parseRecoveryFile } from "../recovery";
-import { createDocumentServer } from "@/infra/documents/hocuspocus";
+import { seedFixtureBody } from "@/features/documents/tests/helpers";
+import { replacePageContentUseCase } from "@/features/pages/use-cases/replace-page-content";
+import { restorePageVersionUseCase } from "@/features/pages/use-cases/restore-page-version";
+import { checkDocumentAccess } from "@/infra/documents/access";
 import {
 	listenDocumentServer,
 	stopDocumentServer,
 } from "@/infra/documents/bun-transport";
-import { createDocumentSessionTokens } from "@/infra/documents/session-token";
-import { checkDocumentAccess } from "@/infra/documents/access";
 import { projectPageBody, seedPageBody } from "@/infra/documents/codec";
-import { restorePageVersionUseCase } from "@/features/pages/use-cases/restore-page-version";
-import { importRecoveryUseCase } from "../use-cases/import-recovery";
-import { replacePageContentUseCase } from "@/features/pages/use-cases/replace-page-content";
+import { createDocumentServer } from "@/infra/documents/hocuspocus";
+import { createDocumentSessionTokens } from "@/infra/documents/session-token";
+import {
+	advanceDocumentGeneration,
+	dismissDocumentRecoveryCopies,
+	documentCacheKey,
+	LocalDocumentStore,
+	listDocumentRecoveryCopies,
+	loadDocumentHead,
+	readDocumentRecovery,
+} from "../client/local-store";
+import { PageDocumentSession } from "../client/session";
+import { parseRecoveryFile } from "../recovery";
 import { documentRevision } from "../revision";
+import { importRecoveryUseCase } from "../use-cases/import-recovery";
 import { documentFixture, firstText, paragraph } from "./helpers";
 
 const original = { ...Dexie.dependencies };
@@ -342,6 +342,170 @@ test("failed recovery storage keeps the old document and retry can advance safel
 		recovered.destroy();
 	} finally {
 		flush.mockRestore();
+		await session.destroy(() => true);
+	}
+});
+
+async function cachePageGeneration(
+	key: string,
+	generation: number,
+	text: string,
+) {
+	const doc = new Y.Doc();
+	const local = new LocalDocumentStore(
+		documentCacheKey(key, generation),
+		doc,
+		() => {},
+	);
+	const source = seedPageBody([paragraph(text)]);
+	try {
+		await local.load();
+		Y.applyUpdate(doc, Y.encodeStateAsUpdate(source));
+		await local.flush();
+	} finally {
+		local.destroy();
+		doc.destroy();
+		source.destroy();
+	}
+}
+
+test("refreshes during initial replay share verification and archive the offline page before switching", async () => {
+	const entered = Promise.withResolvers<void>();
+	const replay = Promise.withResolvers<void>();
+	const verified = Promise.withResolvers<void>();
+	let requests = 0;
+	const session = new PageDocumentSession(
+		{
+			pageId: crypto.randomUUID(),
+			workspaceId: "workspace",
+			userId: "user",
+			url: "ws://127.0.0.1:1",
+		},
+		async () => {
+			requests++;
+			verified.resolve();
+			return { token: "unused", generation: 1 };
+		},
+	);
+	session.pause();
+	try {
+		await cachePageGeneration(
+			session.identity.key,
+			0,
+			"Edited before closing the tab",
+		);
+
+		const load = LocalDocumentStore.prototype.load;
+		const delayed = spyOn(
+			LocalDocumentStore.prototype,
+			"load",
+		).mockImplementationOnce(async function (this: LocalDocumentStore) {
+			entered.resolve();
+			await replay.promise;
+			await load.call(this);
+		});
+		try {
+			const opening = session.start();
+			await entered.promise;
+			const first = session.refreshGeneration();
+			const second = session.refreshGeneration();
+			await verified.promise;
+			expect(requests).toBe(1);
+			expect(await session.destroy(() => true)).toBe(false);
+			expect(session.getSnapshot()).toMatchObject({
+				generation: 0,
+				restoring: false,
+			});
+			replay.resolve();
+			await Promise.all([opening, first, second]);
+		} finally {
+			replay.resolve();
+			delayed.mockRestore();
+		}
+		expect(session.getSnapshot()).toMatchObject({
+			generation: 1,
+			recoveries: [0],
+		});
+		const archived = new Y.Doc();
+		try {
+			Y.applyUpdate(
+				archived,
+				await readDocumentRecovery(session.identity.key, 0),
+			);
+			expect(firstText(archived).toString()).toBe(
+				"Edited before closing the tab",
+			);
+		} finally {
+			archived.destroy();
+		}
+	} finally {
+		await session.destroy(() => true);
+	}
+});
+
+test("a replacement load failure after archive keeps the old editor and retry restores the new page", async () => {
+	const session = new PageDocumentSession(
+		{
+			pageId: crypto.randomUUID(),
+			workspaceId: "workspace",
+			userId: "user",
+			url: "ws://127.0.0.1:1",
+		},
+		async () => ({ token: "unused", generation: 1 }),
+	);
+	session.pause();
+	const source = seedPageBody([paragraph("My offline edits")]);
+
+	try {
+		await session.start();
+		Y.applyUpdate(session.doc, Y.encodeStateAsUpdate(source));
+		const old = session.doc;
+		await cachePageGeneration(session.identity.key, 1, "Restored page");
+
+		const load = spyOn(
+			LocalDocumentStore.prototype,
+			"load",
+		).mockRejectedValueOnce(new Error("Failed to read replacement"));
+		try {
+			await session.refreshGeneration();
+		} finally {
+			load.mockRestore();
+		}
+		expect(await loadDocumentHead(session.identity.key)).toMatchObject({
+			generation: 1,
+			recoveries: [0],
+		});
+		expect(session.getSnapshot()).toMatchObject({
+			generation: 0,
+			restoring: false,
+			storageError: true,
+		});
+		expect(session.doc).toBe(old);
+		expect(firstText(session.doc).toString()).toBe("My offline edits");
+		expect(session.getSnapshot().error).toContain(
+			"Retry to load the restored page",
+		);
+
+		await session.retry();
+		expect(session.getSnapshot()).toMatchObject({
+			generation: 1,
+			paused: true,
+			connected: false,
+			storageError: false,
+		});
+		expect(firstText(session.doc).toString()).toBe("Restored page");
+		const recovery = parseRecoveryFile(await session.recoveryDownload(0));
+		const recovered = new Y.Doc();
+		try {
+			const state = recovery.pages[0]?.collaborativeState;
+			if (!state) throw new Error("Expected an archived collaborative page");
+			Y.applyUpdate(recovered, Uint8Array.from(state.update));
+			expect(firstText(recovered).toString()).toBe("My offline edits");
+		} finally {
+			recovered.destroy();
+		}
+	} finally {
+		source.destroy();
 		await session.destroy(() => true);
 	}
 });
