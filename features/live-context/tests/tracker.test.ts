@@ -62,30 +62,55 @@ test("Home and Tasks send no reports on mount, presence changes or heartbeat", a
 	expect(calls).toHaveLength(0);
 });
 
-test("a lost view response still requires a clear; a rejected clear retries until acknowledged", async () => {
+test("switching workspaces retries an unacknowledged clear through the active workspace", async () => {
 	const { tracker, calls } = fixture(async (report) => {
 		if (report.view) throw new Error("Lost response");
-		return calls.length > 2;
+		return calls.length === 4;
 	});
 	tracker.navigate(route);
 	await tracker.flush();
 	tracker.navigate(null);
 	await tracker.flush();
+	tracker.navigate(contextRoute("/w/other-workspace/home"));
+	await tracker.flush();
 	tracker.heartbeat("other-workspace");
 	await tracker.flush();
-	expect(calls).toHaveLength(2);
-	tracker.heartbeat("workspace");
-	await tracker.flush();
-	tracker.heartbeat("workspace");
+	tracker.heartbeat("other-workspace");
 	await tracker.flush();
 	expect(
 		calls.map(({ workspaceId, view }) => [workspaceId, view?.pageId ?? null]),
 	).toEqual([
 		["workspace", pageId],
 		["workspace", null],
-		["workspace", null],
+		["other-workspace", null],
+		["other-workspace", null],
 	]);
-	expect(calls[2].sequence).toBeGreaterThan(calls[1].sequence);
+	expect(calls[3].sequence).toBeGreaterThan(calls[2].sequence);
+});
+
+test("an acknowledged clear in the new workspace also silences the previous workspace", async () => {
+	const { tracker, calls } = fixture();
+	tracker.navigate(route);
+	await tracker.flush();
+	tracker.navigate({
+		...route,
+		workspaceId: "other-workspace",
+		pageId: crypto.randomUUID(),
+	});
+	await tracker.flush();
+	tracker.navigate(contextRoute("/w/other-workspace/home"));
+	await tracker.flush();
+	expect(calls).toHaveLength(3);
+	expect(calls[2]).toMatchObject({
+		workspaceId: "other-workspace",
+		view: null,
+	});
+
+	tracker.navigate(contextRoute("/w/workspace/tasks"));
+	await tracker.flush();
+	tracker.heartbeat();
+	await tracker.flush();
+	expect(calls).toHaveLength(3);
 });
 
 test("a clear in flight suppresses duplicate withdrawals and preserves a newly opened document", async () => {

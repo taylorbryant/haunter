@@ -55,9 +55,9 @@ export class LiveContextTracker {
 	private pendingAt = 0;
 	private pendingDelay = CONTEXT_REPORT_DELAY_MS;
 	private flight: Promise<void> | null = null;
-	// A lost response can still have published a view. Remember each workspace
-	// until its clear is acknowledged or even a late-arriving report has expired.
-	private readonly possibleViews = new Map<string, number>();
+	// Redis stores one view per user and tab across workspaces. Even a lost
+	// response may have published it, until a newer clear is accepted or it expires.
+	private possibleViewExpiresAt = 0;
 	onChange: ((delayMs: number) => void) | undefined;
 	constructor(
 		private readonly userId: string,
@@ -206,13 +206,7 @@ export class LiveContextTracker {
 	}
 	heartbeat(activeWorkspaceId = this.route?.workspaceId) {
 		if (this.route && this.route.workspaceId !== activeWorkspaceId) return;
-		for (const [workspaceId, expiresAt] of this.possibleViews) {
-			if (expiresAt <= this.now()) this.possibleViews.delete(workspaceId);
-		}
-		if (
-			this.view ||
-			(activeWorkspaceId && this.possibleViews.has(activeWorkspaceId))
-		)
+		if (this.view || this.now() < this.possibleViewExpiresAt)
 			this.queue(activeWorkspaceId);
 	}
 	private queue(
@@ -246,7 +240,7 @@ export class LiveContextTracker {
 		this.pending = null;
 		// Check at dispatch: navigation may cancel an unsent view, or a clear
 		// may have succeeded while a second empty report was queued behind it.
-		if (!report.view && !this.possibleViews.has(report.workspaceId))
+		if (!report.view && this.now() >= this.possibleViewExpiresAt)
 			return Promise.resolve();
 		const input = {
 			...report,
@@ -254,15 +248,14 @@ export class LiveContextTracker {
 				report.contextAgeMs + Math.max(0, this.now() - this.pendingAt),
 		};
 		if (input.view)
-			this.possibleViews.set(
-				input.workspaceId,
+			this.possibleViewExpiresAt = Math.max(
+				this.possibleViewExpiresAt,
 				input.reportedAt + LIVE_CONTEXT_SEQUENCE_TTL_MS + LIVE_CONTEXT_TTL_MS,
 			);
 		this.flight = (async () => {
 			try {
 				const accepted = await this.send(input);
-				if (accepted && !input.view)
-					this.possibleViews.delete(input.workspaceId);
+				if (accepted && !input.view) this.possibleViewExpiresAt = 0;
 			} catch {
 				/* Context is optional; never block editing. */
 			}
