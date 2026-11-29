@@ -6,6 +6,7 @@ import { createTestApp } from "@beignet/web/testing";
 import type { AppContext } from "@/app-context";
 import { AttachmentUpload } from "@/features/pages/uploads";
 import { canReadAttachment } from "@/features/pages/lib/attachment-access";
+import { readAttachmentResponse } from "@/features/pages/lib/attachment-response";
 import * as schema from "@/infra/db/schema";
 import { appContext, type AppServiceContextInput } from "@/server/context";
 import { embeddedEditorAuthHooks } from "@/server/embedded-editor-auth";
@@ -102,26 +103,34 @@ test.each(["edit", "view"] as const)(
 			expect(
 				(await request(f.page.id, "text/plain", legacy.token)).status,
 			).toBe(403);
-			const key = `pages/${f.workspaceId}/${f.page.id}/notes.txt`;
+			const key = `pages/${f.workspaceId}/${f.page.id}/${crypto.randomUUID()}`;
+			await f.ctx.ports.storage.put(key, new Uint8Array([1, 2, 3]), {
+				contentType: "image/png",
+				visibility: "private",
+			});
 			const read = app.server
 				.rawRoute({
 					name: "pageAttachment.read",
 					method: "GET",
 					path: "/api/files/*key",
 				})
-				.handle(
-					async ({ ctx }) =>
-						new Response(null, {
-							status: (await canReadAttachment(ctx, key)) ? 200 : 404,
-						}),
+				.handle(({ ctx, req }) =>
+					readAttachmentResponse(ctx, key, req.headers.get("if-none-match")),
 				);
-			const get = (token = session.token) =>
+			const get = (token = session.token, etag?: string) =>
 				read(
 					new Request(`http://beignet.test/api/files/${key}`, {
-						headers: { authorization: `HaunterEmbed ${token}` },
+						headers: {
+							authorization: `HaunterEmbed ${token}`,
+							...(etag && { "if-none-match": etag }),
+						},
 					}),
 				);
-			expect((await get()).status).toBe(200);
+			const first = await get();
+			expect(first.status).toBe(200);
+			const etag = first.headers.get("etag");
+			if (!etag) throw new Error("Missing private image validator");
+			expect((await get(session.token, etag)).status).toBe(304);
 			expect((await get(legacy.token)).status).toBe(200);
 			for (const invalid of [
 				`pages/other/${f.page.id}/notes.txt`,
@@ -134,10 +143,10 @@ test.each(["edit", "view"] as const)(
 				[f.page.id],
 				new Date().toISOString(),
 			);
-			expect((await get()).status).toBe(404);
+			expect((await get(session.token, etag)).status).toBe(404);
 			expect((await request()).status).toBe(403);
 			await f.database.db.delete(schema.oauthConsent);
-			expect((await get()).status).toBe(401);
+			expect((await get(session.token, etag)).status).toBe(401);
 			expect((await request()).status).toBe(401);
 		} finally {
 			await app.stop();
