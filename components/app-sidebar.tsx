@@ -6,15 +6,19 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { WaitlistDialogTrigger } from "@/features/admin/components/waitlist-dialog";
 import type { ChangelogRelease } from "@/features/changelog/releases";
 import { NotificationCenter } from "@/features/notifications/components/notification-center";
+import type { WorkspaceSummary } from "@/features/workspaces/client/use-workspaces";
 import { WorkspaceSwitcher } from "@/features/workspaces/components/workspace-switcher";
 
 export function AppSidebar({
 	user,
+	workspaces,
 	changelogReleases,
 	isAdmin = false,
 	className,
 }: {
 	user: { name: string; email: string; image: string | null };
+	/** Server-rendered workspace list; the switcher shows it before the client fetch. */
+	workspaces?: readonly WorkspaceSummary[];
 	changelogReleases: readonly ChangelogRelease[];
 	isAdmin?: boolean;
 	className?: string;
@@ -26,7 +30,10 @@ export function AppSidebar({
 			className={className}
 			workspaceId={activeWorkspaceId}
 			workspaceSwitcher={
-				<WorkspaceSwitcher activeWorkspaceId={activeWorkspaceId} />
+				<WorkspaceSwitcher
+					activeWorkspaceId={activeWorkspaceId}
+					initialWorkspaces={workspaces}
+				/>
 			}
 			headerActions={<NotificationCenter />}
 			utilityActions={isAdmin ? <WaitlistDialogTrigger /> : null}

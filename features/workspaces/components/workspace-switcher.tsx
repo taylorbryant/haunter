@@ -29,7 +29,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSidebar } from "@/components/ui/sidebar";
-import { useWorkspaces } from "@/features/workspaces/client/use-workspaces";
+import {
+	useWorkspaces,
+	type WorkspaceSummary,
+} from "@/features/workspaces/client/use-workspaces";
 import { canManageMembers } from "@/lib/org-roles";
 import {
 	WorkspacePicker,
@@ -76,13 +79,15 @@ function slugify(name: string) {
 
 export function WorkspaceSwitcher({
 	activeWorkspaceId,
+	initialWorkspaces,
 }: {
 	activeWorkspaceId: string | null;
+	initialWorkspaces?: readonly WorkspaceSummary[];
 }) {
 	const router = useRouter();
 	const { isMobile, setOpenMobile } = useSidebar();
 	const appSession = useAppSession();
-	const workspacesQuery = useWorkspaces();
+	const workspacesQuery = useWorkspaces(initialWorkspaces);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const switching = useRef(false);

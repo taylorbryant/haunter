@@ -1,21 +1,23 @@
 "use client";
 
 import { CalendarIcon, PlusIcon, XIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DueDatePicker, type DueDateValue } from "@/components/due-date-picker";
 import { ResponsiveDialogFooter } from "@/components/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { AssigneePicker } from "@/features/members/components/assignee-picker";
 import {
-	humanizeDueDate,
-	parseTaskInput,
-} from "@/features/tasks/lib/parse-task-input";
+	getLoadedTaskInputParser,
+	loadTaskInputParser,
+} from "@/features/tasks/client/task-input-parser";
+import type { ParsedTaskInput } from "@/features/tasks/lib/parse-task-input";
 import type { TaskReminderOffsetMinutes } from "@/features/tasks/lib/reminder-options";
 import {
 	TASK_TITLE_MAX_LENGTH,
 	TASK_TITLE_TOO_LONG_MESSAGE,
 } from "@/features/tasks/schemas";
+import { formatDueDateTimeLabel } from "@/lib/due-date";
 import { cn } from "@/lib/utils";
 
 export type TaskSubmissionResult = { ok: true } | { ok: false; error: string };
@@ -67,7 +69,20 @@ export function TaskComposer({
 		if (!assigneeTouched) setAssigneeId(currentUserId);
 	}, [assigneeTouched, currentUserId]);
 
-	const parsed = parseTaskInput(text);
+	// The date parser arrives on demand. Until it does, the text is a plain
+	// title; the next render after it loads highlights any date phrase.
+	const [parser, setParser] = useState(getLoadedTaskInputParser);
+	const ensureParser = useCallback(() => {
+		if (parser) return;
+		void loadTaskInputParser().then((module) => setParser(() => module));
+	}, [parser]);
+	useEffect(() => {
+		if (text) ensureParser();
+	}, [text, ensureParser]);
+
+	const parsed: ParsedTaskInput = parser
+		? parser.parseTaskInput(text)
+		: { title: text.trim(), dueDate: null, dueTime: null, match: null };
 	const activeMatch =
 		parsed.match && parsed.match.text !== ignoredMatchText
 			? parsed.match
@@ -195,6 +210,7 @@ export function TaskComposer({
 							disabled={pending}
 							value={text}
 							placeholder="Add a task for today…"
+							onFocus={ensureParser}
 							aria-label="Add a task"
 							aria-invalid={error ? true : undefined}
 							aria-describedby={error ? errorId : undefined}
@@ -213,7 +229,7 @@ export function TaskComposer({
 							<CalendarIcon className="size-3.5" aria-hidden="true" />
 							{dueDate === defaultDueDate && dueTime === null
 								? "Today"
-								: humanizeDueDate(dueDate, dueTime)}
+								: formatDueDateTimeLabel(dueDate, dueTime)}
 						</span>
 					) : null}
 					<Button
@@ -296,6 +312,7 @@ export function TaskComposer({
 						autoFocus={mode !== "dialog"}
 						value={text}
 						placeholder="Task name, e.g. “pick up meds tomorrow at 2”"
+						onFocus={ensureParser}
 						aria-label="Task name"
 						aria-invalid={error ? true : undefined}
 						aria-describedby={error ? errorId : undefined}

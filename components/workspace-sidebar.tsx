@@ -1,7 +1,7 @@
 "use client";
 
 import { HouseIcon, ListTodoIcon, ShapesIcon, Trash2Icon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, Suspense } from "react";
 import {
 	WorkspaceLink,
 	useWorkspacePathname,
@@ -14,10 +14,12 @@ import {
 	SidebarFooter,
 	SidebarGroup,
 	SidebarGroupContent,
+	SidebarGroupLabel,
 	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
+	SidebarMenuSkeleton,
 	SidebarRail,
 	useSidebar,
 } from "@/components/ui/sidebar";
@@ -79,10 +81,14 @@ export function WorkspaceSidebar({
 				</SidebarHeader>
 				<SidebarContent>
 					{workspaceId ? (
-						<>
+						// The server renders the tree with its data. Its own Suspense
+						// boundary lets React hydrate it after the main content, so the
+						// editor or list on the right becomes interactive first on slow
+						// devices while the rendered tree stays visible throughout.
+						<Suspense fallback={<PageTreeFallback />}>
 							<FavoriteItems workspaceId={workspaceId} />
 							<PageTree {...pageTreeProps} workspaceId={workspaceId} />
-						</>
+						</Suspense>
 					) : null}
 					{workspaceId || utilityActions ? (
 						<SidebarGroup className="mt-auto">
@@ -142,5 +148,28 @@ function WorkspaceNavItem({
 				<span>{label}</span>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
+	);
+}
+
+const PAGE_TREE_FALLBACK_ROWS = ["a", "b", "c", "d"];
+
+function PageTreeFallback() {
+	return (
+		<SidebarGroup>
+			<SidebarGroupLabel>Pages</SidebarGroupLabel>
+			<SidebarGroupContent>
+				<div aria-busy="true" aria-live="polite" className="py-1">
+					<span className="sr-only">Loading pages</span>
+					{PAGE_TREE_FALLBACK_ROWS.map((id) => (
+						<SidebarMenuSkeleton
+							key={id}
+							showIcon
+							className="opacity-70"
+							aria-hidden="true"
+						/>
+					))}
+				</div>
+			</SidebarGroupContent>
+		</SidebarGroup>
 	);
 }

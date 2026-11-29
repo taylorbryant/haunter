@@ -1,3 +1,4 @@
+import { HydrationBoundary } from "@tanstack/react-query";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -16,6 +17,7 @@ import { WaitlistDialogProvider } from "@/features/admin/components/waitlist-dia
 import { loadChangelogReleases } from "@/features/changelog/content";
 import { NotificationTimezoneInitializer } from "@/features/notifications/components/notification-timezone-initializer";
 import { hasAppAccess } from "@/lib/auth";
+import { auth } from "@/lib/better-auth";
 import {
 	DEVICE_TIMEZONE_COOKIE_NAME,
 	deviceTimeAt,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/device-timezone";
 import { getAppRequestContext } from "@/lib/server-react-query";
 import { ADMIN_ROLE } from "@/ports/auth";
+import { dehydrateWorkspaceShell } from "./_shell-data";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
 	const [headerList, cookieStore, ctx, changelogReleases] = await Promise.all([
@@ -53,6 +56,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
 	const isAdmin = session.user.role === ADMIN_ROLE;
 	const activeWorkspaceId = ctx.tenant?.id ?? null;
+	// Render the sidebar with its data instead of skeletons: the workspace
+	// list, page tree, favorites, and recent items ship in the initial HTML.
+	const [workspaces, shellState] = await Promise.all([
+		auth.api.listOrganizations({ headers: headerList }),
+		dehydrateWorkspaceShell(ctx, activeWorkspaceId),
+	]);
 	const now = new Date();
 	const deviceTimezone = readDeviceTimezoneCookie(
 		cookieStore.get(DEVICE_TIMEZONE_COOKIE_NAME)?.value,
@@ -82,23 +91,30 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 						<SidebarProvider defaultOpen={defaultOpen}>
 							<WaitlistDialogProvider enabled={isAdmin}>
 								<AppCommands />
-								<AppSidebar
-									user={{
-										name: session.user.name ?? "",
-										email: session.user.email ?? "",
-										image: session.user.image ?? null,
-									}}
-									changelogReleases={changelogReleases}
-									isAdmin={isAdmin}
-								/>
-								<SidebarInset>
-									<WorkspaceHeader>
-										<HeaderPageAgents />
-										<HeaderPageActions />
-										<HeaderCanvasActions />
-									</WorkspaceHeader>
-									<div className="min-w-0 flex-1">{children}</div>
-								</SidebarInset>
+								<HydrationBoundary state={shellState}>
+									<AppSidebar
+										user={{
+											name: session.user.name ?? "",
+											email: session.user.email ?? "",
+											image: session.user.image ?? null,
+										}}
+										workspaces={workspaces.map((workspace) => ({
+											id: workspace.id,
+											name: workspace.name,
+											logo: workspace.logo ?? null,
+										}))}
+										changelogReleases={changelogReleases}
+										isAdmin={isAdmin}
+									/>
+									<SidebarInset>
+										<WorkspaceHeader>
+											<HeaderPageAgents />
+											<HeaderPageActions />
+											<HeaderCanvasActions />
+										</WorkspaceHeader>
+										<div className="min-w-0 flex-1">{children}</div>
+									</SidebarInset>
+								</HydrationBoundary>
 							</WaitlistDialogProvider>
 						</SidebarProvider>
 					</CommandRegistryProvider>
