@@ -1,80 +1,73 @@
-import { atom } from "tldraw";
 import type {
 	TLPersistentClientSocket,
 	TLSocketStatusChangeEvent,
 } from "@tldraw/sync-core";
+import { atom } from "tldraw";
+import { createCanvasConnection } from "./connection-machine";
 
-/** Public tldraw transport interface; the SDK owns sync, rebasing, presence and heartbeats.
- * This small host adapter allows Haunter to pause a connection during account recovery.
- * It never queues edits: TLSyncClient retains and resends unacknowledged changes itself.
- */
+/** tldraw owns sync and unacknowledged edits. The adapter owns the current transport. */
 export class AuthenticatedCanvasSocket implements TLPersistentClientSocket {
-	private readonly statusValue = atom<"offline" | "online" | "error">(
+	private readonly statusValue = atom<TLSocketStatusChangeEvent["status"]>(
 		"canvas socket status",
 		"offline",
 	);
+	private readonly connection: ReturnType<typeof createCanvasConnection>;
+	private socket: WebSocket | null = null;
+	private messages = new Set<(value: object) => void>();
+	private statuses = new Set<(value: TLSocketStatusChangeEvent) => void>();
+
+	constructor(getUri: () => Promise<string>, initiallyPaused = false) {
+		this.connection = createCanvasConnection({
+			getUri,
+			initiallyPaused,
+			status: (event) => {
+				this.statusValue.set(event.status);
+				for (const callback of this.statuses) callback(event);
+			},
+			openSocket: (uri, report) => {
+				let socket: WebSocket;
+				try {
+					socket = new WebSocket(uri);
+				} catch {
+					report({ type: "DISCONNECTED" });
+					return () => {};
+				}
+				this.socket = socket;
+				socket.onopen = () => report({ type: "OPEN" });
+				socket.onerror = () => report({ type: "DISCONNECTED" });
+				socket.onclose = (event) =>
+					report(
+						event.code === 4099
+							? { type: "FATAL", reason: event.reason }
+							: { type: "DISCONNECTED" },
+					);
+				socket.onmessage = (event) => {
+					if (this.socket !== socket) return;
+					let value: object;
+					try {
+						value = JSON.parse(String(event.data));
+					} catch {
+						report({ type: "DISCONNECTED" });
+						return;
+					}
+					for (const callback of this.messages) callback(value);
+				};
+				return () => {
+					this.socket = null;
+					socket.onopen = null;
+					socket.onerror = null;
+					socket.onclose = null;
+					socket.onmessage = null;
+					socket.close();
+				};
+			},
+		}).start();
+	}
 	get connectionStatus() {
 		return this.statusValue.get();
 	}
-	isDisposed = false;
-	private socket: WebSocket | null = null;
-	private epoch = 0;
-	private attempt = 0;
-	private retry: ReturnType<typeof setTimeout> | undefined;
-	private messages = new Set<(value: object) => void>();
-	private statuses = new Set<(value: TLSocketStatusChangeEvent) => void>();
-	constructor(private getUri: () => Promise<string>) {
-		void this.connect();
-	}
-	private status(event: TLSocketStatusChangeEvent) {
-		this.statusValue.set(event.status);
-		for (const callback of this.statuses) callback(event);
-	}
-	private async connect() {
-		const epoch = ++this.epoch;
-		const current = () => !this.isDisposed && epoch === this.epoch;
-		try {
-			const uri = await this.getUri();
-			if (!current()) return;
-			const socket = new WebSocket(uri);
-			this.socket = socket;
-			socket.onopen = () => {
-				if (!current()) return;
-				this.attempt = 0;
-				this.status({ status: "online" });
-			};
-			socket.onmessage = (event) => {
-				if (!current()) return;
-				let value: object;
-				try {
-					value = JSON.parse(String(event.data));
-				} catch {
-					this.restart();
-					return;
-				}
-				for (const callback of this.messages) callback(value);
-			};
-			socket.onclose = (event) => {
-				if (!current()) return;
-				this.socket = null;
-				if (event.code === 4099) {
-					this.status({ status: "error", reason: event.reason });
-					return;
-				}
-				this.schedule();
-			};
-			socket.onerror = () => {
-				if (current()) this.restart();
-			};
-		} catch {
-			if (current()) this.schedule();
-		}
-	}
-	private schedule() {
-		this.status({ status: "offline" });
-		clearTimeout(this.retry);
-		const delay = Math.min(30_000, 500 * 2 ** Math.min(this.attempt++, 6));
-		this.retry = setTimeout(() => void this.connect(), delay);
+	get isDisposed() {
+		return this.connection.getSnapshot().matches("disposed");
 	}
 	sendMessage(message: object) {
 		if (this.connectionStatus === "online")
@@ -92,20 +85,18 @@ export class AuthenticatedCanvasSocket implements TLPersistentClientSocket {
 			this.statuses.delete(callback);
 		};
 	};
+	/** tldraw detected a broken connection. Use the automatic backoff. */
 	restart() {
-		if (this.isDisposed) return;
-		this.epoch++;
-		clearTimeout(this.retry);
-		this.socket?.close();
-		this.socket = null;
-		this.schedule();
+		this.connection.send({ type: "RESTART" });
+	}
+	retry() {
+		this.connection.send({ type: "RETRY" });
+	}
+	setSessionPaused(paused: boolean) {
+		this.connection.send({ type: paused ? "PAUSE" : "RESUME" });
 	}
 	close() {
-		this.isDisposed = true;
-		this.epoch++;
-		clearTimeout(this.retry);
-		this.socket?.close();
-		this.socket = null;
+		this.connection.send({ type: "CLOSE" });
 		this.messages.clear();
 		this.statuses.clear();
 	}

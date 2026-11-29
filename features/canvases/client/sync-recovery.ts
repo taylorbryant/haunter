@@ -34,7 +34,7 @@ export class CanvasSyncRecovery {
 		readonly store: TLStore,
 		identity: Omit<DurableDraftIdentity, "key" | "resourceType">,
 		storage: DurableDraftStorage<TLStoreSnapshot>,
-		private reconnect: () => void,
+		private setSessionPaused: (paused: boolean) => void,
 		options: { captureDebounceMs?: number; captureMaxWaitMs?: number } = {},
 	) {
 		this.captureDebounceMs =
@@ -187,11 +187,11 @@ export class CanvasSyncRecovery {
 	};
 	pause = () => {
 		this.actor.send({ type: "PAUSE" });
-		this.reconnect();
+		this.setSessionPaused(true);
 	};
 	resume = () => {
 		this.actor.send({ type: "RESUME" });
-		this.reconnect();
+		this.setSessionPaused(false);
 	};
 	flushLocal = async () => {
 		this.capture();
