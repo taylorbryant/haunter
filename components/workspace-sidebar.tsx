@@ -3,7 +3,7 @@
 import type { DehydratedState } from "@tanstack/react-query";
 import { WorkspaceShellHydration } from "@/components/workspace-shell-hydration";
 import { HouseIcon, ListTodoIcon, ShapesIcon, Trash2Icon } from "lucide-react";
-import { type ComponentProps, type ReactNode, Suspense, useState } from "react";
+import { type ComponentProps, type ReactNode, Suspense } from "react";
 import {
 	WorkspaceLink,
 	useWorkspacePathname,
@@ -39,6 +39,7 @@ const destinations = {
 export function WorkspaceSidebar({
 	workspaceId,
 	shellState,
+	prefetchDestination,
 	workspaceSwitcher,
 	headerActions,
 	utilityActions,
@@ -50,6 +51,7 @@ export function WorkspaceSidebar({
 }: {
 	workspaceId: string | null;
 	shellState?: Promise<DehydratedState>;
+	prefetchDestination?: (href: string) => void;
 	workspaceSwitcher: ReactNode;
 	headerActions?: ReactNode;
 	utilityActions?: ReactNode;
@@ -78,9 +80,17 @@ export function WorkspaceSidebar({
 						<SearchCommand preferShiftShortcut={preferShiftShortcut} />
 						<WorkspaceNavItem workspaceId={workspaceId} section="home" />
 						{showTasks ? (
-							<WorkspaceNavItem workspaceId={workspaceId} section="tasks" />
+							<WorkspaceNavItem
+								workspaceId={workspaceId}
+								section="tasks"
+								prefetch={prefetchDestination}
+							/>
 						) : null}
-						<WorkspaceNavItem workspaceId={workspaceId} section="canvases" />
+						<WorkspaceNavItem
+							workspaceId={workspaceId}
+							section="canvases"
+							prefetch={prefetchDestination}
+						/>
 					</SidebarMenu>
 				</SidebarHeader>
 				<SidebarContent>
@@ -101,6 +111,7 @@ export function WorkspaceSidebar({
 										<WorkspaceNavItem
 											workspaceId={workspaceId}
 											section="trash"
+											prefetch={prefetchDestination}
 										/>
 									) : null}
 								</SidebarMenu>
@@ -118,10 +129,12 @@ export function WorkspaceSidebar({
 function WorkspaceNavItem({
 	workspaceId,
 	section,
+	prefetch,
 	className,
 }: {
 	workspaceId: string | null;
 	section: keyof typeof destinations;
+	prefetch?: (href: string) => void;
 	className?: string;
 }) {
 	const pathname = useWorkspacePathname();
@@ -129,15 +142,8 @@ function WorkspaceNavItem({
 	const { label, Icon } = destinations[section];
 	const root = workspaceId ? `/w/${encodeURIComponent(workspaceId)}` : null;
 	const href = root ? `${root}/${section}` : "/";
-	const [prefetchHref, setPrefetchHref] = useState<string | null>(null);
 	function warmDestination() {
-		if (
-			root &&
-			section !== "home" &&
-			(pathname !== href || window.location.search)
-		) {
-			setPrefetchHref(href);
-		}
+		if (root && (pathname !== href || window.location.search)) prefetch?.(href);
 	}
 	return (
 		<SidebarMenuItem className={className}>
@@ -145,11 +151,8 @@ function WorkspaceNavItem({
 				render={
 					<WorkspaceLink
 						href={href}
-						prefetch={prefetchHref === href ? true : null}
 						onPointerEnter={warmDestination}
 						onFocus={warmDestination}
-						onPointerLeave={() => setPrefetchHref(null)}
-						onBlur={() => setPrefetchHref(null)}
 						onClick={() => {
 							if (isMobile) setOpenMobile(false);
 						}}
