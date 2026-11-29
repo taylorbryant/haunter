@@ -1,16 +1,16 @@
 import { expect, test } from "bun:test";
 import {
-	contextRoute,
-	LiveContextTracker,
 	CARET_REPORT_DELAY_MS,
 	CONTEXT_REPORT_DELAY_MS,
+	contextRoute,
+	LiveContextTracker,
 } from "../client/tracker";
-import { textEditingFixture, pageSelectionFixture } from "./helpers";
 import {
-	PublishContextInputSchema,
-	type PublishContextInput,
 	type CanvasSelection,
+	type PublishContextInput,
+	PublishContextInputSchema,
 } from "../schemas";
+import { pageSelectionFixture, textEditingFixture } from "./helpers";
 
 const pageId = crypto.randomUUID(),
 	canvasId = crypto.randomUUID();
@@ -22,13 +22,16 @@ const selection: CanvasSelection = {
 	selectionCount: 2,
 	textEditing: textEditingFixture,
 };
-function fixture() {
+function fixture(
+	deliver: (input: PublishContextInput) => Promise<boolean> = async () => true,
+) {
 	let now = 1000;
 	const calls: PublishContextInput[] = [];
 	const tracker = new LiveContextTracker(
 		"user",
 		async (input) => {
 			calls.push(PublishContextInputSchema.parse(input));
+			return deliver(input);
 		},
 		() => now,
 	);
@@ -40,6 +43,98 @@ function fixture() {
 		},
 	};
 }
+
+test("Home and Tasks send no reports on mount, presence changes or heartbeat", async () => {
+	const { tracker, calls } = fixture();
+	for (const path of ["home", "tasks"]) {
+		tracker.navigate(contextRoute(`/w/workspace/${path}`));
+		tracker.presence(true, true);
+		tracker.heartbeat();
+		await tracker.flush();
+		tracker.presence(false, false);
+		tracker.withdraw();
+		await tracker.flush();
+	}
+	// Leaving before the first page report was sent needs no clear either.
+	tracker.navigate(route);
+	tracker.navigate(contextRoute("/w/workspace/home"));
+	await tracker.flush();
+	expect(calls).toHaveLength(0);
+});
+
+test("a lost view response still requires a clear; a rejected clear retries until acknowledged", async () => {
+	const { tracker, calls } = fixture(async (report) => {
+		if (report.view) throw new Error("Lost response");
+		return calls.length > 2;
+	});
+	tracker.navigate(route);
+	await tracker.flush();
+	tracker.navigate(null);
+	await tracker.flush();
+	tracker.heartbeat("other-workspace");
+	await tracker.flush();
+	expect(calls).toHaveLength(2);
+	tracker.heartbeat("workspace");
+	await tracker.flush();
+	tracker.heartbeat("workspace");
+	await tracker.flush();
+	expect(
+		calls.map(({ workspaceId, view }) => [workspaceId, view?.pageId ?? null]),
+	).toEqual([
+		["workspace", pageId],
+		["workspace", null],
+		["workspace", null],
+	]);
+	expect(calls[2].sequence).toBeGreaterThan(calls[1].sequence);
+});
+
+test("a clear in flight suppresses duplicate withdrawals and preserves a newly opened document", async () => {
+	const ack = Promise.withResolvers<boolean>();
+	const { tracker, calls } = fixture(async (report) =>
+		report.view ? true : ack.promise,
+	);
+	tracker.navigate(route);
+	await tracker.flush();
+	tracker.navigate(contextRoute("/w/workspace/tasks"));
+	const clearing = tracker.flush();
+	tracker.heartbeat();
+	ack.resolve(true);
+	await clearing;
+	await tracker.flush();
+	expect(calls).toHaveLength(2);
+
+	const next = { ...route, pageId: crypto.randomUUID() };
+	tracker.navigate(next);
+	await tracker.flush();
+	tracker.heartbeat();
+	await tracker.flush();
+	expect(calls.slice(2).map((report) => report.view?.pageId)).toEqual([
+		next.pageId,
+		next.pageId,
+	]);
+});
+
+test("a failed clear stops retrying once the previous view can no longer be visible", async () => {
+	const { tracker, calls, advance } = fixture(async (report) => {
+		if (!report.view) throw new Error("Offline");
+		return true;
+	});
+	tracker.navigate(route);
+	await tracker.flush();
+	tracker.heartbeat("other-workspace");
+	await tracker.flush();
+	expect(calls).toHaveLength(1);
+	tracker.navigate(contextRoute("/w/workspace/home"));
+	await tracker.flush();
+	advance(15_000);
+	tracker.heartbeat();
+	await tracker.flush();
+	expect(calls).toHaveLength(3);
+	advance(5 * 60_000);
+	tracker.heartbeat();
+	await tracker.flush();
+	expect(calls).toHaveLength(3);
+});
 
 test("page context retains capture age on blur and is mutually exclusive with canvas context", async () => {
 	const { tracker, calls, advance } = fixture();
@@ -242,6 +337,7 @@ test("coalesces changes while a request is pending and recovers after a failed r
 			await barrier;
 			throw new Error("offline");
 		}
+		return true;
 	});
 	tracker.navigate(route);
 	const flight = tracker.flush();
@@ -349,6 +445,7 @@ test("an in-flight report retains the priority of the next queued selection", as
 	const tracker = new LiveContextTracker("user", async (input) => {
 		calls.push(input);
 		await gate.promise;
+		return true;
 	});
 	tracker.onChange = (delay) => delays.push(delay);
 	tracker.navigate(route);

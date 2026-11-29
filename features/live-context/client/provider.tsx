@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import {
 	createContext,
 	type ReactNode,
@@ -7,13 +8,12 @@ import {
 	useEffect,
 	useState,
 } from "react";
-import { usePathname } from "next/navigation";
 import { apiClient } from "@/client";
 import { getBrowserSessionRecovery } from "@/client/session-recovery";
 import { useProtectedRequestsEnabled } from "@/components/session-recovery-provider";
 import { publishLiveContext } from "../contracts";
-import { contextRoute, LiveContextTracker } from "./tracker";
 import { isPageContextTarget } from "./page-target";
+import { contextRoute, LiveContextTracker } from "./tracker";
 
 const LiveContext = createContext<LiveContextTracker | null>(null);
 export const useLiveContext = () => useContext(LiveContext);
@@ -38,10 +38,11 @@ export function LiveContextProvider({
 					recovery.userId !== userId ||
 					recovery.getSnapshot().blocked
 				)
-					return;
-				await apiClient
+					return false;
+				const result = await apiClient
 					.endpoint(publishLiveContext)
 					.call({ body, signal: AbortSignal.timeout(5_000) });
+				return result.accepted;
 			}),
 	);
 	const route = contextRoute(pathname);
@@ -53,7 +54,7 @@ export function LiveContextProvider({
 	}, [tracker, pathname, enabled]);
 
 	useEffect(() => {
-		if (!enabled) return;
+		if (!requestsEnabled || !activeWorkspaceId) return;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let deadline = 0;
 		tracker.onChange = (delayMs) => {
@@ -88,16 +89,16 @@ export function LiveContextProvider({
 		};
 		const show = () => {
 			tracker.navigate(null);
-			tracker.navigate(contextRoute(pathname));
+			tracker.navigate(enabled ? contextRoute(pathname) : null);
 			presence();
 			void tracker.flush();
 		};
 		presence();
 		// Defer the first report until parent authentication effects are installed.
-		tracker.heartbeat();
+		tracker.heartbeat(activeWorkspaceId);
 		const interval = setInterval(() => {
 			presence();
-			tracker.heartbeat();
+			tracker.heartbeat(activeWorkspaceId);
 			void tracker.flush();
 		}, 15_000);
 		window.addEventListener("focus", presence);
@@ -119,7 +120,7 @@ export function LiveContextProvider({
 			document.removeEventListener("pointerdown", interact, true);
 			document.removeEventListener("focusin", interact, true);
 		};
-	}, [tracker, enabled, pathname]);
+	}, [tracker, enabled, pathname, requestsEnabled, activeWorkspaceId]);
 
 	return (
 		<LiveContext.Provider value={enabled ? tracker : null}>

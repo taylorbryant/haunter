@@ -1,10 +1,12 @@
 import {
 	type ActiveView,
 	type CanvasSelection,
-	type PublishContextInput,
-	type PageSelection,
 	LIVE_CONTEXT_MAX_BLOCKS,
 	LIVE_CONTEXT_MAX_SHAPES,
+	LIVE_CONTEXT_SEQUENCE_TTL_MS,
+	LIVE_CONTEXT_TTL_MS,
+	type PageSelection,
+	type PublishContextInput,
 } from "../schemas";
 
 export const CONTEXT_REPORT_DELAY_MS = 300;
@@ -53,10 +55,13 @@ export class LiveContextTracker {
 	private pendingAt = 0;
 	private pendingDelay = CONTEXT_REPORT_DELAY_MS;
 	private flight: Promise<void> | null = null;
+	// A lost response can still have published a view. Remember each workspace
+	// until its clear is acknowledged or even a late-arriving report has expired.
+	private readonly possibleViews = new Map<string, number>();
 	onChange: ((delayMs: number) => void) | undefined;
 	constructor(
 		private readonly userId: string,
-		private readonly send: (input: PublishContextInput) => Promise<unknown>,
+		private readonly send: (input: PublishContextInput) => Promise<boolean>,
 		private readonly now = Date.now,
 		sessionId = crypto.randomUUID(),
 	) {
@@ -199,8 +204,16 @@ export class LiveContextTracker {
 		this.changedAt = this.now();
 		this.queue();
 	}
-	heartbeat() {
-		this.queue();
+	heartbeat(activeWorkspaceId = this.route?.workspaceId) {
+		if (this.route && this.route.workspaceId !== activeWorkspaceId) return;
+		for (const [workspaceId, expiresAt] of this.possibleViews) {
+			if (expiresAt <= this.now()) this.possibleViews.delete(workspaceId);
+		}
+		if (
+			this.view ||
+			(activeWorkspaceId && this.possibleViews.has(activeWorkspaceId))
+		)
+			this.queue(activeWorkspaceId);
 	}
 	private queue(
 		workspaceId = this.route?.workspaceId,
@@ -229,15 +242,27 @@ export class LiveContextTracker {
 	flush(): Promise<void> {
 		if (this.flight) return this.flight;
 		if (!this.pending) return Promise.resolve();
-		const input = {
-			...this.pending,
-			contextAgeMs:
-				this.pending.contextAgeMs + Math.max(0, this.now() - this.pendingAt),
-		};
+		const report = this.pending;
 		this.pending = null;
+		// Check at dispatch: navigation may cancel an unsent view, or a clear
+		// may have succeeded while a second empty report was queued behind it.
+		if (!report.view && !this.possibleViews.has(report.workspaceId))
+			return Promise.resolve();
+		const input = {
+			...report,
+			contextAgeMs:
+				report.contextAgeMs + Math.max(0, this.now() - this.pendingAt),
+		};
+		if (input.view)
+			this.possibleViews.set(
+				input.workspaceId,
+				input.reportedAt + LIVE_CONTEXT_SEQUENCE_TTL_MS + LIVE_CONTEXT_TTL_MS,
+			);
 		this.flight = (async () => {
 			try {
-				await this.send(input);
+				const accepted = await this.send(input);
+				if (accepted && !input.view)
+					this.possibleViews.delete(input.workspaceId);
 			} catch {
 				/* Context is optional; never block editing. */
 			}

@@ -72,6 +72,7 @@ beforeEach(async () => {
 		"user",
 		async (input) => {
 			calls.push(PublishContextInputSchema.parse(input));
+			return true;
 		},
 		() => now,
 	);

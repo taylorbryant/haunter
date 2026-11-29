@@ -220,6 +220,7 @@ test("observer retains blur context, follows edits, ignores nested canvases and 
 	const calls: PublishContextInput[] = [];
 	const tracker = new LiveContextTracker("user", async (input) => {
 		calls.push(PublishContextInputSchema.parse(input));
+		return true;
 	});
 	tracker.navigate({ workspaceId: "workspace", pageId, canvasId: null });
 	const observe = () =>
