@@ -2,6 +2,7 @@ import "@beignet/core/server-only";
 import type { StorageObjectBody } from "@beignet/core/ports";
 import { MAX_ATTACHMENT_BYTES } from "../attachments";
 import type { ImagePreviewWidth } from "../image-previews";
+import { readAttachmentBytes } from "./read-attachment-bytes";
 
 // Limit the number of source buffers and native decodes held by one function instance.
 const waiting: Array<() => void> = [];
@@ -11,7 +12,7 @@ const MAX_ACTIVE = 3;
 export async function attachmentImageBody(
 	object: StorageObjectBody,
 	width: ImagePreviewWidth | undefined,
-): Promise<{ body: BodyInit; size: number; retry?: boolean }> {
+): Promise<{ body: BodyInit; size: number; retry?: boolean } | null> {
 	const original = () => ({ body: object.stream(), size: object.size });
 	const type = object.contentType;
 	if (
@@ -27,7 +28,13 @@ export async function attachmentImageBody(
 		await new Promise<void>((resolve) => waiting.push(resolve));
 	else active++;
 	try {
-		const bytes = Buffer.from(await object.arrayBuffer());
+		const source = await readAttachmentBytes(
+			object,
+			MAX_ATTACHMENT_BYTES,
+			"reject",
+		);
+		if (!source) return null;
+		const { bytes } = source;
 		const fallback = { body: bytes, size: bytes.byteLength };
 		// Only send recognized raster data to the native decoder. APNG retains animation.
 		const raster =

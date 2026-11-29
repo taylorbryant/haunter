@@ -51,7 +51,10 @@ export async function readAttachmentResponse(
 	const name = safeAttachmentName(
 		object.metadata?.filename ?? key.split("/").at(-1) ?? "attachment",
 	);
-	const { body, size, retry } = await attachmentImageBody(object, width);
+	const content = await attachmentImageBody(object, width);
+	if (!content)
+		return new Response(null, { status: 413, headers: privateNoStore });
+	const { body, size, retry } = content;
 	return new Response(body, {
 		headers: {
 			...(image && !retry ? imageHeaders : privateNoStore),

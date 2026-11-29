@@ -7,6 +7,7 @@ import {
 	safeAttachmentName,
 } from "../attachments";
 import type { BlockJson } from "../schemas";
+import { readAttachmentBytes } from "./read-attachment-bytes";
 import { canReadAttachment } from "./attachment-access";
 
 function attachmentBlocks(blocks: BlockJson[]): BlockJson[] {
@@ -74,30 +75,13 @@ export async function readPageAttachment(
 		throw appError("UnsupportedAttachment");
 	const object = await ctx.ports.storage.get(key);
 	if (!object) throw appError("AttachmentNotFound");
-	// Bound streamed bytes too, even when storage metadata is stale or incorrect.
-	const limit = text ? 64 * 1024 : 5 * 1024 * 1024;
-	const reader = object.stream().getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	let truncated = false;
-	try {
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			const remaining = limit - size;
-			chunks.push(value.subarray(0, remaining));
-			size += Math.min(value.byteLength, remaining);
-			if (value.byteLength > remaining) {
-				truncated = true;
-				break;
-			}
-		}
-	} finally {
-		await reader.cancel();
-		reader.releaseLock();
-	}
-	if (truncated && !text) throw appError("UnsupportedAttachment");
-	const bytes = Buffer.concat(chunks);
+	const body = await readAttachmentBytes(
+		object,
+		text ? 64 * 1024 : 5 * 1024 * 1024,
+		text ? "truncate" : "reject",
+	);
+	if (!body) throw appError("UnsupportedAttachment");
+	const { bytes, truncated } = body;
 	return {
 		...info,
 		pageId: page.pageId,

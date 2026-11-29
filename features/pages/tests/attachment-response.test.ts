@@ -188,3 +188,40 @@ test("previews use the oriented JPEG dimensions and preserve animated WebP and G
 		await f.database.close();
 	}
 });
+
+test("a preview cancels the source when streamed bytes exceed the advertised limit", async () => {
+	const f = await documentFixture();
+	try {
+		const store = createMemoryStorage();
+		f.ctx.ports.storage = store;
+		const key = `pages/${f.workspaceId}/${f.page.id}/oversized.png`;
+		await store.put(key, new Uint8Array([1]), {
+			contentType: "image/png",
+			visibility: "private",
+		});
+		const object = await store.get(key);
+		if (!object) throw new Error("Missing image fixture");
+		const chunk = new Uint8Array(64 * 1024);
+		let cancelled = false;
+		// The object reports one byte. The stream can provide more than 10 MiB.
+		let chunksLeft = 170;
+		const stream = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				if (chunksLeft-- > 0) controller.enqueue(chunk);
+				else controller.close();
+			},
+			cancel() {
+				cancelled = true;
+			},
+		});
+		spyOn(store, "get").mockResolvedValue({ ...object, stream: () => stream });
+		const response = await readAttachmentResponse(f.ctx, key, null, 288);
+		expect(response.status).toBe(413);
+		expect(response.headers.get("cache-control")).toBe("private, no-store");
+		expect(response.headers.get("etag")).toBeNull();
+		expect(cancelled).toBe(true);
+		expect(stream.locked).toBe(false);
+	} finally {
+		await f.database.close();
+	}
+});
