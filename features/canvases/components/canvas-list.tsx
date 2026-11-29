@@ -15,10 +15,12 @@ import {
 } from "@/components/workspace-screen";
 import {
 	deleteCanvasMutationOptions,
-	getCanvasNavigationQueryOptions,
 	invalidateCanvases,
-	listCanvasesQueryOptions,
 } from "@/features/canvases/client/queries";
+import {
+	useCanvasNavigationOptions,
+	useCanvasListOptions,
+} from "@/features/canvases/client/use-canvas-list-options";
 import { useCanvasFavorite } from "@/features/canvases/client/use-canvas-favorite";
 import type { CanvasListItem } from "@/features/canvases/schemas";
 import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
@@ -117,10 +119,8 @@ export function CanvasList({
 	const queryClient = useQueryClient();
 	const canEdit = useCanEditWorkspace();
 	const { openCreateCanvas } = useCreateDialog();
-	const canvasesQuery = useQuery(listCanvasesQueryOptions(workspaceId));
-	const navigationQuery = useQuery(
-		getCanvasNavigationQueryOptions(workspaceId),
-	);
+	const canvasesQuery = useQuery(useCanvasListOptions(workspaceId));
+	const navigationQuery = useQuery(useCanvasNavigationOptions(workspaceId));
 	const deleteMutation = useMutation({
 		...deleteCanvasMutationOptions(),
 		meta: { errorMode: "inline" },

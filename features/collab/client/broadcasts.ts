@@ -31,6 +31,7 @@ import {
 	workspaceEventRemovesPage,
 } from "../workspace-events";
 import { createWorkspaceRefreshGate } from "./refresh-gate";
+import { workspacePollingStore } from "./workspace-polling";
 import type { WorkspaceEventClock } from "./event-clock";
 import {
 	workspaceEventQueries,
@@ -93,6 +94,7 @@ export function subscribeToWorkspaceChanges(options: {
 		)
 			options.onPageRemoved(pageId);
 	});
+	const polling = workspacePollingStore(queryClient).track(userId, workspaceId);
 	let subscription: BroadcastClientSubscription | undefined;
 	let canvasSubscription: BroadcastClientSubscription | undefined;
 	let favoritesSubscription: BroadcastClientSubscription | undefined;
@@ -144,7 +146,9 @@ export function subscribeToWorkspaceChanges(options: {
 				options.onSync?.(info);
 			},
 			onStatusChange(status) {
-				if (!closed && status !== "connected") clearPagePresence();
+				if (closed) return;
+				polling.set("changes", status === "connected");
+				if (status !== "connected") clearPagePresence();
 			},
 			onError: options.onError,
 		});
@@ -157,6 +161,9 @@ export function subscribeToWorkspaceChanges(options: {
 			invalidates: ({ data }) =>
 				closed ? [] : workspaceFavoritesEventQueries(workspaceId, userId, data),
 			reconciles: workspaceFavoritesQueries(workspaceId),
+			onStatusChange(status) {
+				polling.set("favorites", status === "connected");
+			},
 			onError: options.onError,
 		});
 		// All channels share one SSE connection and admission lease. Activity is
@@ -185,6 +192,7 @@ export function subscribeToWorkspaceChanges(options: {
 		});
 	} catch (error) {
 		closed = true;
+		polling.close();
 		stopCache();
 		clearPagePresence();
 		clearCanvasPresence();
@@ -197,6 +205,7 @@ export function subscribeToWorkspaceChanges(options: {
 	return () => {
 		if (closed) return;
 		closed = true;
+		polling.close();
 		stopCache();
 		clearPagePresence();
 		clearCanvasPresence();

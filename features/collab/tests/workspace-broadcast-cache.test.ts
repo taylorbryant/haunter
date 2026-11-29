@@ -30,6 +30,7 @@ import { listTasksQueryOptions } from "@/features/tasks/client/queries";
 import { TASK_WRITE_KEY } from "@/features/tasks/client/write-state";
 import { subscribeToWorkspaceChanges } from "../client/broadcasts";
 import { createWorkspaceRefreshGate } from "../client/refresh-gate";
+import { workspacePollingStore } from "../client/workspace-polling";
 import {
 	createWorkspaceCanvasEvent,
 	createWorkspaceFavoritesEvent,
@@ -103,6 +104,32 @@ function fixture() {
 }
 
 describe("workspace broadcast cache", () => {
+	it("uses only ready channels for this user and workspace to slow polling", () => {
+		const f = fixture();
+		const store = workspacePollingStore(f.queryClient);
+		const ready = (favorites = false) =>
+			store.ready("user_1", "workspace_1", favorites);
+
+		f.status("connected", workspaceCanvasActivity.name);
+		expect(ready()).toBe(false);
+		f.status("connected");
+		expect(ready()).toBe(true);
+		expect(ready(true)).toBe(false);
+		f.status("connected", workspaceFavorites.name);
+		expect(ready(true)).toBe(true);
+		expect(store.ready("other_user", "workspace_1", false)).toBe(false);
+		expect(store.ready("user_1", "other_workspace", false)).toBe(false);
+
+		f.status("blocked", workspaceFavorites.name);
+		expect(ready()).toBe(true);
+		expect(ready(true)).toBe(false);
+		f.status("reconnecting");
+		expect(ready()).toBe(false);
+		f.status("connected");
+		f.unsubscribe();
+		expect(ready()).toBe(false);
+	});
+
 	it.each(["page", "canvas"] as const)(
 		"refreshes %s favorites immediately only for the acting user and workspace",
 		async (resourceType) => {

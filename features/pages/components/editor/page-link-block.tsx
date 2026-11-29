@@ -8,7 +8,7 @@ import {
 	useEmbeddedEditor,
 	EmbeddedFeatureLink,
 } from "./embedded-editor-context";
-import { listPagesQueryOptions } from "@/features/pages/client/queries";
+import { usePageListOptions } from "@/features/pages/client/use-page-list-options";
 
 function PageLink({
 	pageId,
@@ -20,7 +20,7 @@ function PageLink({
 	// Shares the sidebar tree's query, so renames update the link live.
 	const embedded = useEmbeddedEditor();
 	const pagesQuery = useQuery({
-		...listPagesQueryOptions(workspaceId),
+		...usePageListOptions(workspaceId),
 		enabled: !embedded,
 	});
 	const page = pagesQuery.data?.items.find((item) => item.id === pageId);

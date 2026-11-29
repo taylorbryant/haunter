@@ -31,10 +31,10 @@ import { useCanEditWorkspace } from "@/features/members/client/use-workspace-rol
 import {
 	createPageMutationOptions,
 	getPageMetadataQueryOptions,
-	listPagesQueryOptions,
 	invalidatePages,
 	invalidatePageNavigation,
 } from "@/features/pages/client/queries";
+import { usePageListOptions } from "@/features/pages/client/use-page-list-options";
 import { PageEditor } from "@/features/pages/components/page-editor";
 import { HomeView } from "@/features/home/components/home-view";
 import { TasksView } from "@/features/tasks/components/tasks-view";
@@ -372,7 +372,7 @@ function WorkspaceDocument({
 	const canEdit = useCanEditWorkspace();
 	const user = useCurrentUser();
 	const queryClient = useQueryClient();
-	const pages = useQuery({ ...listPagesQueryOptions(workspaceId), enabled });
+	const pages = useQuery({ ...usePageListOptions(workspaceId), enabled });
 	const page = useQuery({
 		...getPageMetadataQueryOptions(pageId ?? ""),
 		enabled: enabled && !!pageId,

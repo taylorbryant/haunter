@@ -54,7 +54,6 @@ import {
 import type { Notification } from "@/features/notifications/schemas";
 import { useTaskMutations } from "@/features/tasks/client/use-task-mutations";
 import { useTaskRefetchOptions } from "@/features/tasks/client/use-task-refetch-options";
-import { useAfterFirstPaint } from "@/hooks/use-after-first-paint";
 import { formatDueDateTimeLabel, parseIsoDate } from "@/lib/due-date";
 import { cn } from "@/lib/utils";
 
@@ -318,7 +317,6 @@ export function NotificationCenter() {
 	const queryClient = useQueryClient();
 	const refetchOptions = useTaskRefetchOptions();
 	const [open, setOpen] = useState(false);
-	const afterFirstPaint = useAfterFirstPaint();
 	const mutations = useTaskMutations();
 
 	const badgeQuery = useQuery({
@@ -328,7 +326,7 @@ export function NotificationCenter() {
 	});
 	const query = useQuery({
 		...listNotificationsQueryOptions(),
-		enabled: open || afterFirstPaint,
+		enabled: open,
 		...refetchOptions,
 		refetchInterval: open ? refetchOptions.refetchInterval : false,
 		meta: { errorMode: "inline" },

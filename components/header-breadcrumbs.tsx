@@ -20,7 +20,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getCanvasMetadataQueryOptions } from "@/features/canvases/client/queries";
-import { listPagesQueryOptions } from "@/features/pages/client/queries";
+import { usePageListOptions } from "@/features/pages/client/use-page-list-options";
 import type { PageMeta } from "@/features/pages/schemas";
 import { useWorkspaceRouteSync } from "@/features/workspaces/client/use-workspace-route-sync";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -47,7 +47,7 @@ export function HeaderBreadcrumbs() {
 	const { synced } = useWorkspaceRouteSync(workspaceId);
 
 	const pagesQuery = useQuery({
-		...listPagesQueryOptions(workspaceId ?? ""),
+		...usePageListOptions(workspaceId ?? ""),
 		enabled: workspaceId !== null && synced,
 	});
 	const canvasQuery = useQuery({
