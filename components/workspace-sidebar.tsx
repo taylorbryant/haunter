@@ -39,6 +39,7 @@ const destinations = {
 export function WorkspaceSidebar({
 	workspaceId,
 	shellState,
+	prefetchDestination,
 	workspaceSwitcher,
 	headerActions,
 	utilityActions,
@@ -50,6 +51,7 @@ export function WorkspaceSidebar({
 }: {
 	workspaceId: string | null;
 	shellState?: Promise<DehydratedState>;
+	prefetchDestination?: (href: string) => void;
 	workspaceSwitcher: ReactNode;
 	headerActions?: ReactNode;
 	utilityActions?: ReactNode;
@@ -78,9 +80,17 @@ export function WorkspaceSidebar({
 						<SearchCommand preferShiftShortcut={preferShiftShortcut} />
 						<WorkspaceNavItem workspaceId={workspaceId} section="home" />
 						{showTasks ? (
-							<WorkspaceNavItem workspaceId={workspaceId} section="tasks" />
+							<WorkspaceNavItem
+								workspaceId={workspaceId}
+								section="tasks"
+								prefetch={prefetchDestination}
+							/>
 						) : null}
-						<WorkspaceNavItem workspaceId={workspaceId} section="canvases" />
+						<WorkspaceNavItem
+							workspaceId={workspaceId}
+							section="canvases"
+							prefetch={prefetchDestination}
+						/>
 					</SidebarMenu>
 				</SidebarHeader>
 				<SidebarContent>
@@ -101,6 +111,7 @@ export function WorkspaceSidebar({
 										<WorkspaceNavItem
 											workspaceId={workspaceId}
 											section="trash"
+											prefetch={prefetchDestination}
 										/>
 									) : null}
 								</SidebarMenu>
@@ -118,22 +129,30 @@ export function WorkspaceSidebar({
 function WorkspaceNavItem({
 	workspaceId,
 	section,
+	prefetch,
 	className,
 }: {
 	workspaceId: string | null;
 	section: keyof typeof destinations;
+	prefetch?: (href: string) => void;
 	className?: string;
 }) {
 	const pathname = useWorkspacePathname();
 	const { isMobile, setOpenMobile } = useSidebar();
 	const { label, Icon } = destinations[section];
 	const root = workspaceId ? `/w/${encodeURIComponent(workspaceId)}` : null;
+	const href = root ? `${root}/${section}` : "/";
+	function warmDestination() {
+		if (root && (pathname !== href || window.location.search)) prefetch?.(href);
+	}
 	return (
 		<SidebarMenuItem className={className}>
 			<SidebarMenuButton
 				render={
 					<WorkspaceLink
-						href={root ? `${root}/${section}` : "/"}
+						href={href}
+						onPointerEnter={warmDestination}
+						onFocus={warmDestination}
 						onClick={() => {
 							if (isMobile) setOpenMobile(false);
 						}}
@@ -141,7 +160,7 @@ function WorkspaceNavItem({
 				}
 				isActive={
 					root !== null &&
-					(pathname === `${root}/${section}` ||
+					(pathname === href ||
 						(section === "canvases" && pathname.startsWith(`${root}/c/`)))
 				}
 				tooltip={label}

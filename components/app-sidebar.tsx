@@ -1,6 +1,8 @@
 "use client";
 
 import type { DehydratedState } from "@tanstack/react-query";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+import { useRouter } from "next/navigation";
 import { Suspense } from "react";
 import { SidebarMenuSkeleton } from "@/components/ui/sidebar";
 import { useWorkspacePathname } from "@/client/workspace-navigation";
@@ -29,12 +31,17 @@ export function AppSidebar({
 	className?: string;
 }) {
 	const pathname = useWorkspacePathname();
+	// A router prefetch continues if the next page-tree batch moves the link offscreen.
+	const router = useRouter();
 	const activeWorkspaceId = pathname.match(/^\/w\/([^/]+)/)?.[1] ?? null;
 	return (
 		<WorkspaceSidebar
 			className={className}
 			workspaceId={activeWorkspaceId}
 			shellState={shellState}
+			prefetchDestination={(href) =>
+				router.prefetch(href, { kind: PrefetchKind.FULL })
+			}
 			workspaceSwitcher={
 				<Suspense
 					fallback={<SidebarMenuSkeleton showIcon className="opacity-70" />}
