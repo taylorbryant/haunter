@@ -1,4 +1,5 @@
 import { sessionFetch } from "@/client/session-recovery";
+import { parseImagePreviewWidth } from "../image-previews";
 import { attachmentKey } from "../attachments";
 
 /** Lifetime is one mounted editor. Persisted blocks keep stable API URLs, never blob URLs or credentials. */
@@ -8,7 +9,12 @@ export function createAttachmentUrlResolver(onError: () => void = () => {}) {
 	const blobs = new Set<string>();
 	return {
 		resolve(url: string): Promise<string> {
-			if (!attachmentKey(url)) return Promise.resolve(url);
+			const variant = /\?width=(\d+)$/.exec(url);
+			const source =
+				variant && parseImagePreviewWidth(variant[1]!)
+					? url.slice(0, variant.index)
+					: url;
+			if (!attachmentKey(source)) return Promise.resolve(url);
 			let pending = urls.get(url);
 			if (!pending) {
 				pending = (async () => {
