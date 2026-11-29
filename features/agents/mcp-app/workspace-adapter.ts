@@ -1,12 +1,17 @@
-import { createCompanionContext, type ContextSnapshot } from "./model-context";
+import { createActor } from "xstate";
 import { EditorOutputSchema, validateEditorOutput } from "./editor-schema";
-import { OpenHaunterOutputSchema } from "./workspace-opener";
+import { type ContextSnapshot, createCompanionContext } from "./model-context";
 import {
-	WorkspaceBridgeMessageSchema,
-	workspaceTargetPath,
 	parseWorkspacePath,
+	WorkspaceBridgeMessageSchema,
 	type WorkspaceTarget,
+	workspaceTargetPath,
 } from "./workspace-bridge";
+import {
+	prepareWorkspaceClose,
+	workspaceCloseMachine,
+} from "./workspace-close-machine";
+import { OpenHaunterOutputSchema } from "./workspace-opener";
 
 export type WorkspaceAdapterBridge = {
 	callTool(name: string, args: Record<string, unknown>): Promise<unknown>;
@@ -22,20 +27,28 @@ export function createWorkspaceAdapter(bridge: WorkspaceAdapterBridge) {
 	const origin = new URL(document.documentElement.dataset.appOrigin!).origin;
 	const nonce = crypto.randomUUID();
 	const context = createCompanionContext({ ...bridge, changed() {} });
-	let mounted = false;
-	let ready = false;
-	let disposed = false;
-	let closing = false;
+	let frameStatus: "unmounted" | "loading" | "ready" = "unmounted";
 	let theme: "dark" | "light" = "light";
 	let pending: WorkspaceTarget | undefined;
-	const flushes = new Map<string, (saved: boolean) => void>();
-	const send = (data: Record<string, unknown>) => {
-		if (ready && !disposed)
+	const close = createActor(workspaceCloseMachine, {
+		input: {
+			requestSave: (requestId) =>
+				send({ type: "haunter/editor/flush", requestId, pause: true }),
+			resume: () => send({ type: "haunter/editor/resume" }),
+			clearContext: context.clearView,
+		},
+	}).start();
+	const isOpen = () => close.getSnapshot().matches("open");
+	function post(data: Record<string, unknown>) {
+		if (!close.getSnapshot().matches("disposed"))
 			frame.contentWindow?.postMessage({ ...data, nonce }, origin);
-	};
+	}
+	function send(data: Record<string, unknown>) {
+		if (frameStatus === "ready") post(data);
+	}
 	const onMessage = async (event: MessageEvent) => {
 		if (
-			disposed ||
+			close.getSnapshot().matches("disposed") ||
 			event.source !== frame.contentWindow ||
 			event.origin !== origin ||
 			event.data?.nonce !== nonce
@@ -50,41 +63,31 @@ export function createWorkspaceAdapter(bridge: WorkspaceAdapterBridge) {
 					workspaceId: data.workspaceId,
 					challenge: data.challenge,
 				});
-				if (!disposed)
-					frame.contentWindow?.postMessage(
-						{
-							type: "haunter/editor/authorized",
-							nonce,
-							requestId: data.requestId,
-							handoff,
-						},
-						origin,
-					);
+				post({
+					type: "haunter/editor/authorized",
+					requestId: data.requestId,
+					handoff,
+				});
 			} catch (error) {
-				if (!disposed)
-					frame.contentWindow?.postMessage(
-						{
-							type: "haunter/editor/authorized",
-							nonce,
-							requestId: data.requestId,
-							error: true,
-							message:
-								error instanceof Error
-									? error.message.slice(0, 300)
-									: "The host could not authorize Haunter. Try again.",
-						},
-						origin,
-					);
+				post({
+					type: "haunter/editor/authorized",
+					requestId: data.requestId,
+					error: true,
+					message:
+						error instanceof Error
+							? error.message.slice(0, 300)
+							: "The host could not authorize Haunter. Try again.",
+				});
 			}
 		} else if (data.type === "haunter/workspace/ready") {
-			ready = true;
+			frameStatus = "ready";
 			send({ type: "haunter/workspace/theme", theme });
-			if (pending) {
+			if (isOpen() && pending) {
 				send({ type: "haunter/workspace/navigate", target: pending });
 				pending = undefined;
 			}
 		} else if (data.type === "haunter/workspace/view") {
-			if (closing) return;
+			if (!isOpen()) return;
 			if (data.view) {
 				const url = new URL(data.view.url);
 				parseWorkspacePath(url.pathname + url.search);
@@ -106,7 +109,12 @@ export function createWorkspaceAdapter(bridge: WorkspaceAdapterBridge) {
 			}
 			context.setView(data.view ?? undefined);
 		} else if (data.type === "haunter/editor/flushed") {
-			flushes.get(data.requestId)?.(data.locallySaved && data.saved);
+			close.send({
+				type: "FLUSHED",
+				requestId: data.requestId,
+				locallySaved: data.locallySaved,
+				saved: data.saved,
+			});
 		} else if (data.type === "haunter/workspace/open-web") {
 			parseWorkspacePath(data.path);
 			await bridge.openLink(new URL(data.path, origin).href);
@@ -117,6 +125,7 @@ export function createWorkspaceAdapter(bridge: WorkspaceAdapterBridge) {
 	};
 	window.addEventListener("message", listener);
 	async function initialize(value: unknown) {
+		if (!isOpen()) return;
 		let target: WorkspaceTarget;
 		if (EditorOutputSchema.safeParse(value).success) {
 			const output = validateEditorOutput(value);
@@ -143,10 +152,10 @@ export function createWorkspaceAdapter(bridge: WorkspaceAdapterBridge) {
 				throw new Error("Unauthorized workspace destination.");
 			target = list.target ?? { workspaceId: list.workspaces[0].id };
 		}
-		if (disposed) return;
 		message.hidden = true;
-		if (mounted) {
-			if (ready) send({ type: "haunter/workspace/navigate", target });
+		if (frameStatus !== "unmounted") {
+			if (frameStatus === "ready")
+				send({ type: "haunter/workspace/navigate", target });
 			else pending = target;
 			return;
 		}
@@ -163,58 +172,32 @@ export function createWorkspaceAdapter(bridge: WorkspaceAdapterBridge) {
 		url.searchParams.set("nonce", nonce);
 		frame.src = url.href;
 		frame.hidden = false;
-		mounted = true;
+		frameStatus = "loading";
 	}
 	function showConnectionError(text: string) {
+		if (!isOpen()) return;
 		message.textContent = text;
 		message.hidden = false;
 	}
 	return {
 		initialize,
 		showConnectionError,
-		reload: async () => initialize(await bridge.callTool("open_haunter", {})),
+		async reload() {
+			if (isOpen()) await initialize(await bridge.callTool("open_haunter", {}));
+		},
 		applyTheme(next: "light" | "dark") {
 			theme = next;
 			document.documentElement.style.colorScheme = next;
 			send({ type: "haunter/workspace/theme", theme });
 		},
 		syncContext: context.sync,
-		async prepareClose() {
-			closing = true;
-			if (ready) {
-				const requestId = crypto.randomUUID();
-				const saved = await new Promise<boolean>((resolve) => {
-					const timer = setTimeout(() => {
-						flushes.delete(requestId);
-						resolve(false);
-					}, 7000);
-					flushes.set(requestId, (value) => {
-						clearTimeout(timer);
-						flushes.delete(requestId);
-						resolve(value);
-					});
-					send({ type: "haunter/editor/flush", requestId, pause: true });
-				});
-				if (!saved) {
-					closing = false;
-					send({ type: "haunter/editor/resume" });
-					throw new Error(
-						"Haunter still has unsaved changes. Reconnect and wait for them to save before closing.",
-					);
-				}
-			}
-			try {
-				await context.clearView();
-			} catch (error) {
-				closing = false;
-				send({ type: "haunter/editor/resume" });
-				throw error;
-			}
+		prepareClose() {
+			pending = undefined;
+			return prepareWorkspaceClose(close, frameStatus === "ready");
 		},
 		dispose() {
-			disposed = true;
+			close.send({ type: "DISPOSE" });
 			window.removeEventListener("message", listener);
-			for (const finish of flushes.values()) finish(false);
 			context.dispose();
 		},
 	};

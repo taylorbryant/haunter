@@ -1,16 +1,21 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { waitFor } from "@testing-library/react";
+import { createActor, SimulatedClock } from "xstate";
 import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
+import type { ContextSnapshot } from "../mcp-app/model-context";
 import {
 	createWorkspaceAdapter,
 	type WorkspaceAdapterBridge,
 } from "../mcp-app/workspace-adapter";
-import type { ContextSnapshot } from "../mcp-app/model-context";
 import {
-	destination,
-	childId,
+	prepareWorkspaceClose,
+	workspaceCloseMachine,
+} from "../mcp-app/workspace-close-machine";
+import {
 	canvasDestination,
 	canvasId,
+	childId,
+	destination,
 } from "./mcp-app-fixture";
 
 const hostTemplate = await Bun.file(
@@ -454,6 +459,40 @@ test("inline and standalone canvas selections reach context without reading page
 	expect(f.calls).toEqual([]);
 });
 
+test("a tool result during close keeps the original page editable when its save fails", async () => {
+	const f = fixture();
+	await adapter.initialize(destination());
+	f.emit({ type: "haunter/workspace/ready" });
+	f.emit({ type: "haunter/workspace/view", view: pageView() });
+	await waitFor(() => expect(f.contexts).toHaveLength(1));
+
+	f.setSave({ autoFlush: false });
+	const closing = adapter.prepareClose();
+	const flush = f.messages.at(-1);
+	expect(flush).toMatchObject({ type: "haunter/editor/flush", pause: true });
+	await adapter.initialize(destination(childId));
+	f.emit({
+		type: "haunter/editor/flushed",
+		requestId: flush?.requestId,
+		locallySaved: true,
+		saved: false,
+	});
+	await expect(closing).rejects.toThrow("unsaved");
+	expect(f.messages.map(({ type }) => type)).toEqual([
+		"haunter/workspace/theme",
+		"haunter/editor/flush",
+		"haunter/editor/resume",
+	]);
+	expect(f.contexts.at(-1)?.structuredContent.haunterView?.pageId).toBe(
+		destination().pageId,
+	);
+	await adapter.initialize(destination(childId));
+	expect(f.messages.at(-1)).toMatchObject({
+		type: "haunter/workspace/navigate",
+		target: { pageId: childId },
+	});
+});
+
 test("teardown requires local and server saves, ignores stale receipts and late view events", async () => {
 	const f = fixture();
 	await adapter.initialize(destination());
@@ -492,6 +531,81 @@ test("teardown requires local and server saves, ignores stale receipts and late 
 	f.emit({ type: "haunter/workspace/view", view: pageView() });
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(f.contexts.at(-1)?.structuredContent.haunterView).toBeNull();
+});
+
+test("overlapping closes share a save and keep navigation pinned until the host clears context", async () => {
+	const clearing = Promise.withResolvers<void>();
+	const receipt = Promise.withResolvers<void>();
+	const pages: (string | null)[] = [];
+	const f = fixture(undefined, {
+		async setContext(snapshot) {
+			const pageId = snapshot.structuredContent.haunterView?.pageId ?? null;
+			const firstClear = pageId === null && !pages.includes(null);
+			pages.push(pageId);
+			if (firstClear) {
+				clearing.resolve();
+				await receipt.promise;
+			}
+		},
+	});
+	const page = destination();
+	await adapter.initialize(page);
+	f.emit({ type: "haunter/workspace/ready" });
+	f.emit({ type: "haunter/workspace/view", view: pageView() });
+	await waitFor(() => expect(pages).toEqual([page.pageId]));
+	const first = adapter.prepareClose();
+	const second = adapter.prepareClose();
+	await clearing.promise;
+	await adapter.initialize(destination(childId));
+	const failure = new Error("Host clear failed");
+	receipt.reject(failure);
+	for (const result of await Promise.allSettled([first, second])) {
+		expect(result).toEqual({ status: "rejected", reason: failure });
+	}
+	await waitFor(() => expect(pages).toEqual([page.pageId, null, page.pageId]));
+	expect(f.messages.map(({ type }) => type)).toEqual([
+		"haunter/workspace/theme",
+		"haunter/editor/flush",
+		"haunter/editor/resume",
+	]);
+
+	await adapter.prepareClose();
+	await adapter.initialize(destination(childId));
+	expect(pages.at(-1)).toBeNull();
+	expect(f.messages.at(-1)?.type).toBe("haunter/editor/flush");
+});
+
+test("the save deadline resumes editing and a late acknowledgement cannot clear context", async () => {
+	const clock = new SimulatedClock();
+	const flushed: string[] = [];
+	const actions: string[] = [];
+	const close = createActor(workspaceCloseMachine, {
+		clock,
+		input: {
+			requestSave: (id) => flushed.push(id),
+			resume: () => actions.push("resume"),
+			clearContext: async () => {
+				actions.push("clear");
+			},
+		},
+	}).start();
+	try {
+		const attempt = prepareWorkspaceClose(close, true);
+		clock.increment(6999);
+		expect(actions).toEqual([]);
+		clock.increment(1);
+		await expect(attempt).rejects.toThrow("unsaved");
+		close.send({
+			type: "FLUSHED",
+			requestId: flushed[0],
+			locallySaved: true,
+			saved: true,
+		});
+		expect(actions).toEqual(["resume"]);
+		expect(close.getSnapshot().matches("open")).toBe(true);
+	} finally {
+		close.stop();
+	}
 });
 
 test("unsupported context hosts still mount the workspace and external links stay scoped to Haunter", async () => {
