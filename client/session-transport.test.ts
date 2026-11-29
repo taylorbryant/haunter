@@ -25,11 +25,12 @@ function mockFetch(implementation: () => Promise<Response>) {
 }
 test("parallel 401s create one incident, silence duplicate toasts and stop protected traffic and polling", async () => {
 	let checks = 0;
+	const verification = Promise.withResolvers<null>();
 	const recovery = new SessionRecovery(
 		"owner",
 		async () => {
 			checks++;
-			return null;
+			return verification.promise;
 		},
 		initial,
 	);
@@ -40,6 +41,13 @@ test("parallel 401s create one incident, silence duplicate toasts and stop prote
 		sessionFetch("/api/b"),
 		sessionFetch("/api/c"),
 	]);
+	expect(recovery.getSnapshot()).toMatchObject({
+		status: "checking",
+		blocked: true,
+	});
+	const checking = recovery.check();
+	verification.resolve(null);
+	expect(await checking).toBe(false);
 	expect(recovery.getSnapshot().status).toBe("expired");
 	const received: string[] = [];
 	const unsubscribe = subscribeUserErrors((message) => received.push(message));

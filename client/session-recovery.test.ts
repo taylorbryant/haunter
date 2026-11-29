@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
 	SessionRecovery,
-	WorkspaceAccessError,
 	type VerifiedSession,
+	WorkspaceAccessError,
+	WorkspaceSelectionError,
 } from "./session-recovery";
 
 const member = { userId: "owner", workspaceId: "workspace", role: "member" };
@@ -16,6 +17,107 @@ function deferred<T>() {
 }
 
 describe("session recovery", () => {
+	test("an offline retry and a late success keep another account's content hidden until the owner is verified", async () => {
+		const oldCheck = deferred<VerifiedSession>();
+		const started = deferred<AbortSignal>();
+		let outcome: VerifiedSession | Error = { ...member, userId: "other" };
+		const recovery = new SessionRecovery(
+			"owner",
+			async (signal, recover) => {
+				if (!recover) {
+					started.resolve(signal);
+					return oldCheck.promise;
+				}
+				if (outcome instanceof Error) throw outcome;
+				return outcome;
+			},
+			initial,
+		);
+
+		const stale = recovery.check();
+		const signal = await started.promise;
+		expect(await recovery.recheck()).toBe(false);
+		expect(signal.aborted).toBe(true);
+		expect(await stale).toBe(false);
+		expect(recovery.getSnapshot()).toMatchObject({
+			status: "account-changed",
+			blocked: true,
+			contentAccess: "hidden",
+		});
+
+		outcome = new Error("offline");
+		expect(await recovery.recheck()).toBe(false);
+		oldCheck.resolve(member);
+		// Let the canceled verifier deliver its late success.
+		await Bun.sleep(0);
+		expect(recovery.getSnapshot()).toMatchObject({
+			status: "error",
+			blocked: true,
+			contentAccess: "hidden",
+		});
+
+		outcome = member;
+		expect(await recovery.recheck()).toBe(true);
+		expect(recovery.getSnapshot()).toMatchObject({
+			status: "authenticated",
+			blocked: false,
+			contentAccess: "available",
+		});
+		recovery.stop();
+	});
+
+	test("a background workspace mismatch pauses once and all callers await the follow-up check", async () => {
+		const verifyingWorkspace = deferred<void>();
+		const verified = deferred<VerifiedSession>();
+		const modes: boolean[] = [];
+		const recovery = new SessionRecovery(
+			"owner",
+			async (_signal, recover) => {
+				modes.push(recover);
+				if (!recover) throw new WorkspaceSelectionError();
+				verifyingWorkspace.resolve();
+				return verified.promise;
+			},
+			initial,
+		);
+
+		const background = recovery.check();
+		expect(recovery.getSnapshot().blocked).toBe(false);
+		await verifyingWorkspace.promise;
+		expect(recovery.getSnapshot()).toMatchObject({
+			status: "checking",
+			blocked: true,
+		});
+		expect(recovery.check()).toBe(background);
+		verified.resolve(member);
+		expect(await background).toBe(true);
+		expect(modes).toEqual([false, true]);
+		expect(recovery.getSnapshot().blocked).toBe(false);
+		recovery.stop();
+	});
+
+	test("a passive recheck keeps the expired prompt and invalidation allows a fresh check after remount", async () => {
+		const pending = deferred<VerifiedSession>();
+		let result: Promise<VerifiedSession | null> = Promise.resolve(null);
+		const recovery = new SessionRecovery("owner", () => result, initial);
+		expect(await recovery.check()).toBe(false);
+		result = pending.promise;
+		const expired = recovery.getSnapshot();
+		const passive = recovery.check();
+		await Promise.resolve();
+		expect(expired.status).toBe("expired");
+		expect(recovery.getSnapshot()).toBe(expired);
+		recovery.invalidate();
+		expect(await passive).toBe(false);
+		result = Promise.resolve(member);
+		expect(await recovery.check()).toBe(true);
+		pending.resolve({ ...member, userId: "other" });
+		await Bun.sleep(0);
+		expect(recovery.getSnapshot().blocked).toBe(false);
+		recovery.stop();
+		expect(await recovery.recheck()).toBe(false);
+	});
+
 	test("parallel unauthorized requests trigger one verification and preserve the owner", async () => {
 		let calls = 0;
 		const pending = deferred<null>();
