@@ -1,6 +1,6 @@
-import type { CanvasSelection } from "./editor-schema";
 import { z } from "zod";
-import type { TaskView, SelectedTask } from "@/features/tasks/current-view";
+import type { SelectedTask, TaskView } from "@/features/tasks/current-view";
+import type { CanvasSelection } from "./editor-schema";
 
 export type CurrentPageContext = {
 	workspaceId: string;
@@ -64,7 +64,7 @@ export function createCompanionContext(options: {
 		set.add(value);
 		if (set.size > 100) set.delete(set.values().next().value as string);
 	}
-	function snapshot(): ContextSnapshot {
+	function snapshot(view: CurrentPageContext | undefined): ContextSnapshot {
 		const current =
 			view && dismissedSelection === selectionKey(view)
 				? {
@@ -119,7 +119,7 @@ export function createCompanionContext(options: {
 			structuredContent: { haunterView: current ?? null, haunterPage: null },
 		};
 	}
-	function publish() {
+	function publish(clear = false) {
 		if (disposed || !options.canUseContext()) return Promise.resolve();
 		pending++;
 		// Read the latest state when this write runs: stale acknowledgements must
@@ -128,7 +128,7 @@ export function createCompanionContext(options: {
 			.catch(() => {})
 			.then(async () => {
 				if (disposed) return;
-				const next = snapshot();
+				const next = snapshot(clear ? undefined : view);
 				const signature = JSON.stringify(next);
 				if (signature === lastSent) return;
 				const revision = hostRevision;
@@ -162,8 +162,18 @@ export function createCompanionContext(options: {
 			void publish().catch(() => {});
 		},
 		async clearView() {
-			view = undefined;
-			await publish();
+			const closingView = view;
+			try {
+				await publish(true);
+				if (view === closingView) view = undefined;
+			} catch (cause) {
+				// The host may have applied the clear before its acknowledgement failed.
+				if (view && !disposed) {
+					lastSent = "";
+					void publish().catch(() => {});
+				}
+				throw cause;
+			}
 		},
 		sync(current: unknown) {
 			if (current === undefined) return;
