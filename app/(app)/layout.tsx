@@ -16,6 +16,7 @@ import { WaitlistDialogProvider } from "@/features/admin/components/waitlist-dia
 import { loadChangelogReleases } from "@/features/changelog/content";
 import { NotificationTimezoneInitializer } from "@/features/notifications/components/notification-timezone-initializer";
 import { hasAppAccess } from "@/lib/auth";
+import { auth } from "@/lib/better-auth";
 import {
 	DEVICE_TIMEZONE_COOKIE_NAME,
 	deviceTimeAt,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/device-timezone";
 import { getAppRequestContext } from "@/lib/server-react-query";
 import { ADMIN_ROLE } from "@/ports/auth";
+import { dehydrateWorkspaceShell } from "./_shell-data";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
 	const [headerList, cookieStore, ctx, changelogReleases] = await Promise.all([
@@ -53,6 +55,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
 	const isAdmin = session.user.role === ADMIN_ROLE;
 	const activeWorkspaceId = ctx.tenant?.id ?? null;
+	const shellState = dehydrateWorkspaceShell(ctx, activeWorkspaceId);
+	const workspaces = auth.api.listOrganizations({ headers: headerList }).then(
+		(organizations) =>
+			organizations.map(({ id, name, logo }) => ({
+				id,
+				name,
+				logo: logo ?? null,
+			})),
+		(error) => {
+			ctx.ports.logger.warn("Could not prefetch the workspace switcher", {
+				error,
+			});
+			return [];
+		},
+	);
 	const now = new Date();
 	const deviceTimezone = readDeviceTimezoneCookie(
 		cookieStore.get(DEVICE_TIMEZONE_COOKIE_NAME)?.value,
@@ -88,11 +105,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 										email: session.user.email ?? "",
 										image: session.user.image ?? null,
 									}}
+									workspaces={workspaces}
+									shellState={shellState}
 									changelogReleases={changelogReleases}
 									isAdmin={isAdmin}
 								/>
 								<SidebarInset>
-									<WorkspaceHeader>
+									<WorkspaceHeader shellState={shellState}>
 										<HeaderPageAgents />
 										<HeaderPageActions />
 										<HeaderCanvasActions />

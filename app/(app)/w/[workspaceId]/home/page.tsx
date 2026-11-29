@@ -1,12 +1,9 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { dehydrateWorkspaceNavigation } from "@/app/(app)/_shell-data";
+import { dehydrate, hydrate, HydrationBoundary } from "@tanstack/react-query";
 import { cookies } from "next/headers";
 import { makeQueryClient } from "@/client";
-import { getCanvasNavigationQueryOptions } from "@/features/canvases/client/queries";
-import { getCanvasNavigationUseCase } from "@/features/canvases/use-cases";
 import { HomeView } from "@/features/home/components/home-view";
 import { getHomeUpcomingRange } from "@/features/home/lib/home";
-import { getPageNavigationQueryOptions } from "@/features/pages/client/queries";
-import { getPageNavigationUseCase } from "@/features/pages/use-cases";
 import { listTasksQueryOptions } from "@/features/tasks/client/queries";
 import { UPCOMING_TASK_SUMMARY_LIMIT } from "@/features/tasks/lib/group-tasks-by-due-date";
 import { listTasksUseCase } from "@/features/tasks/use-cases";
@@ -41,6 +38,9 @@ export default async function HomePage({
 	const upcomingRange = localNow ? getHomeUpcomingRange(localNow.date) : null;
 
 	await Promise.all([
+		dehydrateWorkspaceNavigation(ctx, workspaceId).then((state) =>
+			hydrate(queryClient, state),
+		),
 		...(localNow && upcomingRange
 			? [
 					queryClient.prefetchQuery(
@@ -89,22 +89,6 @@ export default async function HomePage({
 					),
 				]
 			: []),
-		queryClient.prefetchQuery(
-			serverUseCaseQueryOptions(
-				getPageNavigationQueryOptions(workspaceId),
-				getPageNavigationUseCase,
-				ctx,
-				{ workspaceId },
-			),
-		),
-		queryClient.prefetchQuery(
-			serverUseCaseQueryOptions(
-				getCanvasNavigationQueryOptions(workspaceId),
-				getCanvasNavigationUseCase,
-				ctx,
-				{ workspaceId },
-			),
-		),
 	]);
 
 	return (

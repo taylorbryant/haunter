@@ -1,6 +1,8 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import type { DehydratedState } from "@tanstack/react-query";
+import { type ComponentProps, Suspense } from "react";
+import { WorkspaceShellHydration } from "./workspace-shell-hydration";
 import { HeaderBreadcrumbs } from "@/components/header-breadcrumbs";
 import { HeaderSaveIndicator } from "@/components/header-save-indicator";
 import { Separator } from "@/components/ui/separator";
@@ -11,8 +13,12 @@ export function WorkspaceHeader({
 	children,
 	className,
 	historyEnabled = true,
+	shellState,
 	...props
-}: ComponentProps<"header"> & { historyEnabled?: boolean }) {
+}: ComponentProps<"header"> & {
+	historyEnabled?: boolean;
+	shellState?: Promise<DehydratedState>;
+}) {
 	return (
 		<header
 			{...props}
@@ -26,9 +32,13 @@ export function WorkspaceHeader({
 				orientation="vertical"
 				className="mr-2 data-vertical:h-4 data-vertical:self-auto"
 			/>
-			<HeaderBreadcrumbs />
-			<HeaderSaveIndicator historyEnabled={historyEnabled} />
-			{children}
+			<Suspense fallback={null}>
+				<WorkspaceShellHydration state={shellState}>
+					<HeaderBreadcrumbs />
+					<HeaderSaveIndicator historyEnabled={historyEnabled} />
+					{children}
+				</WorkspaceShellHydration>
+			</Suspense>
 		</header>
 	);
 }

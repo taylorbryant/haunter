@@ -1,7 +1,9 @@
 "use client";
 
+import type { DehydratedState } from "@tanstack/react-query";
+import { WorkspaceShellHydration } from "@/components/workspace-shell-hydration";
 import { HouseIcon, ListTodoIcon, ShapesIcon, Trash2Icon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, Suspense } from "react";
 import {
 	WorkspaceLink,
 	useWorkspacePathname,
@@ -14,10 +16,12 @@ import {
 	SidebarFooter,
 	SidebarGroup,
 	SidebarGroupContent,
+	SidebarGroupLabel,
 	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
+	SidebarMenuSkeleton,
 	SidebarRail,
 	useSidebar,
 } from "@/components/ui/sidebar";
@@ -34,6 +38,7 @@ const destinations = {
 /** Shared workspace chrome. Each host supplies its available account controls. */
 export function WorkspaceSidebar({
 	workspaceId,
+	shellState,
 	workspaceSwitcher,
 	headerActions,
 	utilityActions,
@@ -44,6 +49,7 @@ export function WorkspaceSidebar({
 	className,
 }: {
 	workspaceId: string | null;
+	shellState?: Promise<DehydratedState>;
 	workspaceSwitcher: ReactNode;
 	headerActions?: ReactNode;
 	utilityActions?: ReactNode;
@@ -79,10 +85,12 @@ export function WorkspaceSidebar({
 				</SidebarHeader>
 				<SidebarContent>
 					{workspaceId ? (
-						<>
-							<FavoriteItems workspaceId={workspaceId} />
-							<PageTree {...pageTreeProps} workspaceId={workspaceId} />
-						</>
+						<Suspense fallback={<PageTreeFallback />}>
+							<WorkspaceShellHydration state={shellState}>
+								<FavoriteItems workspaceId={workspaceId} />
+								<PageTree {...pageTreeProps} workspaceId={workspaceId} />
+							</WorkspaceShellHydration>
+						</Suspense>
 					) : null}
 					{workspaceId || utilityActions ? (
 						<SidebarGroup className="mt-auto">
@@ -142,5 +150,28 @@ function WorkspaceNavItem({
 				<span>{label}</span>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
+	);
+}
+
+const PAGE_TREE_FALLBACK_ROWS = ["a", "b", "c", "d"];
+
+function PageTreeFallback() {
+	return (
+		<SidebarGroup>
+			<SidebarGroupLabel>Pages</SidebarGroupLabel>
+			<SidebarGroupContent>
+				<div aria-busy="true" aria-live="polite" className="py-1">
+					<span className="sr-only">Loading pages</span>
+					{PAGE_TREE_FALLBACK_ROWS.map((id) => (
+						<SidebarMenuSkeleton
+							key={id}
+							showIcon
+							className="opacity-70"
+							aria-hidden="true"
+						/>
+					))}
+				</div>
+			</SidebarGroupContent>
+		</SidebarGroup>
 	);
 }

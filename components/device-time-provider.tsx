@@ -1,6 +1,5 @@
 "use client";
 
-import { useDraftSafeRouter as useRouter } from "@/client/use-draft-safe-router";
 import {
 	createContext,
 	type ReactNode,
@@ -47,7 +46,6 @@ export function DeviceTimeProvider({
 	persistCookie?: boolean;
 	children: ReactNode;
 }) {
-	const router = useRouter();
 	const [value, setValue] = useState(initialValue);
 
 	useEffect(() => {
@@ -63,9 +61,12 @@ export function DeviceTimeProvider({
 			const encodedTimezone = encodeURIComponent(timezone);
 			if (readCookie(DEVICE_TIMEZONE_COOKIE_NAME) === encodedTimezone) return;
 
+			// Later server renders read this cookie to prefetch date-scoped data.
+			// The current screen already has the local clock from this effect, and
+			// its date-scoped queries fetch on the client, so no server refresh is
+			// needed here; one used to re-render the whole route on every first visit.
 			// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not available in every supported browser
 			document.cookie = `${DEVICE_TIMEZONE_COOKIE_NAME}=${encodedTimezone}; path=/; max-age=${DEVICE_TIMEZONE_COOKIE_MAX_AGE}; samesite=lax`;
-			router.refresh();
 		}
 
 		function synchronizeWhenVisible() {
@@ -81,7 +82,7 @@ export function DeviceTimeProvider({
 			window.removeEventListener("focus", synchronizeDeviceTime);
 			document.removeEventListener("visibilitychange", synchronizeWhenVisible);
 		};
-	}, [router, persistCookie]);
+	}, [persistCookie]);
 
 	return (
 		<DeviceTimeContext.Provider value={value}>

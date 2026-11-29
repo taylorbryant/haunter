@@ -1,11 +1,11 @@
 "use client";
 
-import { BellIcon, CalendarIcon, ClockIcon } from "lucide-react";
+import { BellIcon, CalendarIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useDeviceTime } from "@/components/device-time-provider";
-import { MobileDueDatePickerFields } from "@/components/due-date-picker-mobile-fields";
+import { MOBILE_DATE_PRESETS } from "@/components/due-date-presets";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
 	Drawer,
 	DrawerContent,
@@ -19,24 +19,10 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { formatDueDatePickerAccessibleName } from "@/features/tasks/lib/due-date-accessibility";
-import {
-	formatTaskReminderLabel,
-	parseTaskReminderOffset,
-	TASK_REMINDER_OPTIONS,
-	type TaskReminderOffsetMinutes,
-} from "@/features/tasks/lib/reminder-options";
+import type { TaskReminderOffsetMinutes } from "@/features/tasks/lib/reminder-options";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-	formatDueDateLabel,
 	formatDueDateTimeLabel,
 	parseIsoDate,
 	toIsoDate,
@@ -49,39 +35,38 @@ export type DueDateValue = {
 	reminderOffsetMinutes: TaskReminderOffsetMinutes;
 };
 
-function addDays(from: Date, days: number): Date {
-	const date = new Date(from);
-	date.setDate(date.getDate() + days);
-	return date;
+// Every task row renders a picker trigger, but the calendar library behind
+// the picker body is only needed once one opens. Load the body on demand and
+// start that download as soon as a pointer or focus reaches the trigger.
+const loadDesktopFields = () => import("./due-date-picker-fields");
+const loadMobileFields = () => import("./due-date-picker-mobile-fields");
+
+function DueDatePickerFieldsFallback({ className }: { className?: string }) {
+	return (
+		<div
+			role="status"
+			aria-label="Loading date picker"
+			aria-busy="true"
+			className={cn("motion-safe:animate-pulse", className)}
+		/>
+	);
 }
 
-const DATE_PRESETS: { label: string; date: (today: Date) => Date }[] = [
-	{ label: "Today", date: (today) => addDays(today, 0) },
-	{ label: "Tomorrow", date: (today) => addDays(today, 1) },
+const DesktopDueDatePickerFields = dynamic(
+	() => loadDesktopFields().then((module) => module.DesktopDueDatePickerFields),
 	{
-		label: "This weekend",
-		date: (today) => addDays(today, (6 - today.getDay() + 7) % 7),
+		ssr: false,
+		loading: () => <DueDatePickerFieldsFallback className="h-96 w-[26rem]" />,
 	},
-	{
-		label: "Next week",
-		date: (today) => addDays(today, (1 - today.getDay() + 7) % 7 || 7),
-	},
-	{
-		label: "Next weekend",
-		date: (today) => addDays(today, ((6 - today.getDay() + 7) % 7) + 7),
-	},
-];
-
-const MOBILE_DATE_PRESETS = DATE_PRESETS.filter(
-	(preset) => preset.label !== "This weekend",
 );
 
-const TIME_PRESETS = [
-	{ label: "9 AM", value: "09:00" },
-	{ label: "Noon", value: "12:00" },
-	{ label: "3 PM", value: "15:00" },
-	{ label: "6 PM", value: "18:00" },
-] as const;
+const MobileDueDatePickerFields = dynamic(
+	() => loadMobileFields().then((module) => module.MobileDueDatePickerFields),
+	{
+		ssr: false,
+		loading: () => <DueDatePickerFieldsFallback className="min-h-0 flex-1" />,
+	},
+);
 
 /** Shared due-date chip with presets, a calendar, and an optional local time. */
 export function DueDatePicker({
@@ -129,6 +114,11 @@ export function DueDatePicker({
 		dirtyRef.current = false;
 		setOpen(false);
 	}, [disabled]);
+
+	function preloadFields() {
+		if (disabled) return;
+		void (isMobile ? loadMobileFields() : loadDesktopFields());
+	}
 
 	function changeOpen(nextOpen: boolean) {
 		if (disabled) {
@@ -200,6 +190,8 @@ export function DueDatePicker({
 				className,
 			)}
 			aria-label={accessibleName}
+			onPointerEnter={preloadFields}
+			onFocus={preloadFields}
 		>
 			<CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
 			{value ? formatDueDateTimeLabel(value, time, today) : "Due"}
@@ -207,150 +199,6 @@ export function DueDatePicker({
 				<BellIcon className="size-3 shrink-0" aria-hidden="true" />
 			) : null}
 		</button>
-	);
-
-	const desktopPickerFields = (
-		<>
-			<div className="flex min-w-0 flex-col sm:flex-row">
-				<Calendar
-					mode="single"
-					selected={selected}
-					month={visibleMonth}
-					onMonthChange={setVisibleMonth}
-					onSelect={changeDate}
-					className="w-full sm:w-fit"
-				/>
-				<div className="flex min-w-36 flex-col gap-0.5 border-t p-2 sm:border-t-0 sm:border-l">
-					{DATE_PRESETS.map((preset) => {
-						const date = preset.date(today);
-						const iso = toIsoDate(date);
-						return (
-							<Button
-								key={preset.label}
-								type="button"
-								variant={draft.date === iso ? "secondary" : "ghost"}
-								size="sm"
-								className="justify-between gap-3 font-normal"
-								onClick={() => changeDate(date)}
-							>
-								{preset.label}
-								<span className="text-muted-foreground text-xs">
-									{formatDueDateLabel(iso, today) === preset.label
-										? date.toLocaleDateString(undefined, {
-												weekday: "short",
-											})
-										: formatDueDateLabel(iso, today)}
-								</span>
-							</Button>
-						);
-					})}
-				</div>
-			</div>
-			<Separator />
-			<div className="flex flex-col gap-2 p-2">
-				<div className="flex min-w-0 items-center gap-2">
-					<ClockIcon
-						className="size-4 shrink-0 stroke-muted-foreground"
-						aria-hidden="true"
-					/>
-					<input
-						type="time"
-						name="dueTime"
-						value={draft.time ?? ""}
-						disabled={!draft.date}
-						aria-label="Due time"
-						className="min-w-0 flex-1 rounded-md border bg-transparent px-2 py-1.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-						onChange={(event) =>
-							changeDraft({
-								date: draft.date,
-								time: event.target.value || null,
-								reminderOffsetMinutes: draft.reminderOffsetMinutes,
-							})
-						}
-					/>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						disabled={!draft.date || draft.time === null}
-						onClick={() =>
-							changeDraft({
-								date: draft.date,
-								time: null,
-								reminderOffsetMinutes: draft.reminderOffsetMinutes,
-							})
-						}
-					>
-						No time
-					</Button>
-				</div>
-				<div className="flex flex-wrap gap-1 pl-6">
-					{TIME_PRESETS.map((preset) => (
-						<Button
-							key={preset.value}
-							type="button"
-							variant={draft.time === preset.value ? "secondary" : "ghost"}
-							size="sm"
-							disabled={!draft.date}
-							onClick={() =>
-								changeDraft({
-									date: draft.date,
-									time: preset.value,
-									reminderOffsetMinutes: draft.reminderOffsetMinutes,
-								})
-							}
-						>
-							{preset.label}
-						</Button>
-					))}
-				</div>
-			</div>
-			<div className="flex items-center gap-2 border-t p-2">
-				<BellIcon
-					className="size-4 shrink-0 stroke-muted-foreground"
-					aria-hidden="true"
-				/>
-				<Select
-					items={TASK_REMINDER_OPTIONS.map((option) => ({
-						label:
-							option.value === "0" && draft.time === null
-								? formatTaskReminderLabel(0, null)
-								: option.label,
-						value: option.value,
-					}))}
-					value={
-						draft.reminderOffsetMinutes === null
-							? "none"
-							: String(draft.reminderOffsetMinutes)
-					}
-					disabled={!draft.date}
-					onValueChange={(next) =>
-						changeDraft({
-							...draft,
-							reminderOffsetMinutes:
-								next === null ? null : parseTaskReminderOffset(next),
-						})
-					}
-				>
-					<SelectTrigger
-						size="sm"
-						className="w-full border-0 bg-transparent shadow-none"
-						aria-label="Task reminder"
-					>
-						<SelectValue placeholder="No reminder" />
-					</SelectTrigger>
-					<SelectContent align="start" alignItemWithTrigger={false}>
-						{TASK_REMINDER_OPTIONS.map((option) => (
-							<SelectItem key={option.value} value={option.value}>
-								{option.value === "0" && draft.time === null
-									? formatTaskReminderLabel(0, null)
-									: option.label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
-		</>
 	);
 
 	const pickerActions = (
@@ -415,7 +263,14 @@ export function DueDatePicker({
 				className="w-auto max-w-[calc(100vw-1rem)] p-0"
 				align="end"
 			>
-				{desktopPickerFields}
+				<DesktopDueDatePickerFields
+					draft={draft}
+					today={today}
+					visibleMonth={visibleMonth}
+					onVisibleMonthChange={setVisibleMonth}
+					onDateChange={changeDate}
+					onDraftChange={changeDraft}
+				/>
 				<div className="flex items-center justify-between border-t p-2">
 					{pickerActions}
 				</div>
