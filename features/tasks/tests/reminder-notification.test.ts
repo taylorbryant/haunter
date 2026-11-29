@@ -6,6 +6,8 @@ import {
 import type { AppContext } from "@/app-context";
 import type {
 	PendingPushNotification,
+	PushClaim,
+	PushOutcome,
 	StoredPushSubscription,
 	TaskReminderCandidate,
 } from "@/features/notifications/ports";
@@ -405,14 +407,17 @@ describe("task reminder push preferences", () => {
 					async listPushSubscriptions() {
 						return [subscription];
 					},
-					async claimPush() {
-						return true;
+					async claimPush(ids: string[]) {
+						return { ids, token: "test-claim" };
 					},
 					async countUnread() {
 						return 1;
 					},
 					async deletePushSubscription() {},
-					async markPushDelivered() {},
+					async finishPush(claim: PushClaim, outcome: PushOutcome) {
+						expect(claim.token).toBe("test-claim");
+						expect(outcome.state).toBe("delivered");
+					},
 				},
 				webPush: {
 					isConfigured: () => true,

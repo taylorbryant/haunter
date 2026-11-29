@@ -126,6 +126,28 @@ function taskOverdueEntityVersion() {
 		END`;
 }
 
+function pushAvailable(now: string) {
+	const n = schema.notifications;
+	return and(
+		lt(n.pushAttempts, 3),
+		or(
+			eq(n.pushState, "pending"),
+			and(eq(n.pushState, "sending"), lte(n.pushLeaseUntil, now)),
+		),
+		or(isNull(n.pushNextAttemptAt), lte(n.pushNextAttemptAt, now)),
+	);
+}
+
+function eligiblePush(ids: string[], attempt: number) {
+	const n = schema.notifications;
+	return and(
+		inArray(n.id, ids),
+		isNull(n.actionState),
+		eq(n.pushAttempts, attempt - 1),
+		pushAvailable(new Date().toISOString()),
+	);
+}
+
 function currentScheduleVersionCondition() {
 	return or(
 		and(
@@ -373,6 +395,7 @@ export function createDrizzleNotificationRepository(
 					readAt: actionAt,
 					pushState: "skipped",
 					pushLeaseUntil: null,
+					pushClaimToken: null,
 					pushNextAttemptAt: null,
 				})
 				.where(
@@ -454,6 +477,7 @@ export function createDrizzleNotificationRepository(
 					readAt: actionAt,
 					pushState: "skipped",
 					pushLeaseUntil: null,
+					pushClaimToken: null,
 					pushNextAttemptAt: null,
 				})
 				.where(eq(schema.notifications.entityId, taskId));
@@ -470,6 +494,7 @@ export function createDrizzleNotificationRepository(
 					readAt: actionAt,
 					pushState: "skipped",
 					pushLeaseUntil: null,
+					pushClaimToken: null,
 					pushNextAttemptAt: null,
 				})
 				.where(
@@ -657,6 +682,7 @@ export function createDrizzleNotificationRepository(
 						pushAttempts: 0,
 						pushNextAttemptAt: null,
 						pushLeaseUntil: null,
+						pushClaimToken: null,
 						pushDeliveredAt: null,
 					})
 					.where(
@@ -1080,18 +1106,7 @@ export function createDrizzleNotificationRepository(
 						eq(schema.tasks.completed, false),
 						or(isNull(schema.tasks.pageId), isNull(schema.pages.deletedAt)),
 						currentScheduleVersionCondition(),
-						lt(schema.notifications.pushAttempts, 3),
-						or(
-							eq(schema.notifications.pushState, "pending"),
-							and(
-								eq(schema.notifications.pushState, "sending"),
-								lte(schema.notifications.pushLeaseUntil, now),
-							),
-						),
-						or(
-							isNull(schema.notifications.pushNextAttemptAt),
-							lte(schema.notifications.pushNextAttemptAt, now),
-						),
+						pushAvailable(now),
 					),
 				)
 				.orderBy(schema.notifications.createdAt)
@@ -1149,65 +1164,64 @@ export function createDrizzleNotificationRepository(
 			return rows.map((row) => row.id);
 		},
 
-		async claimPush(ids, leaseUntil) {
-			if (ids.length === 0) return false;
+		async claimPush(ids, leaseUntil, attempt) {
+			if (ids.length === 0) return null;
+			const n = schema.notifications;
+			const eligible = eligiblePush(ids, attempt);
+			const count = db
+				.select({ count: sql<number>`count(*)` })
+				.from(n)
+				.where(eligible);
+			const token = crypto.randomUUID();
+			// Claim the whole delivery group in one statement. A competing claim for
+			// one row must leave the other rows available for the next scan.
 			const rows = await db
-				.update(schema.notifications)
+				.update(n)
 				.set({
 					pushState: "sending",
 					pushLeaseUntil: leaseUntil,
-					pushAttempts: sql`${schema.notifications.pushAttempts} + 1`,
+					pushClaimToken: token,
+					pushAttempts: attempt,
+				})
+				.where(and(inArray(n.id, ids), sql`(${count}) = ${ids.length}`))
+				.returning({ id: n.id });
+			return rows.length ? { ids, token } : null;
+		},
+
+		async markPushSkipped(ids, attempt) {
+			if (ids.length === 0) return;
+			await db
+				.update(schema.notifications)
+				.set({
+					pushState: "skipped",
+					pushLeaseUntil: null,
+					pushClaimToken: null,
+					pushNextAttemptAt: null,
+				})
+				.where(eligiblePush(ids, attempt));
+		},
+
+		async finishPush(claim, outcome) {
+			const n = schema.notifications;
+			const nextAttemptAt =
+				outcome.state === "failed" ? outcome.nextAttemptAt : null;
+			await db
+				.update(n)
+				.set({
+					pushState: nextAttemptAt ? "pending" : outcome.state,
+					pushDeliveredAt:
+						outcome.state === "delivered" ? outcome.deliveredAt : null,
+					pushNextAttemptAt: nextAttemptAt,
+					pushLeaseUntil: null,
+					pushClaimToken: null,
 				})
 				.where(
 					and(
-						inArray(schema.notifications.id, ids),
-						or(
-							eq(schema.notifications.pushState, "pending"),
-							and(
-								eq(schema.notifications.pushState, "sending"),
-								lte(
-									schema.notifications.pushLeaseUntil,
-									new Date().toISOString(),
-								),
-							),
-						),
+						inArray(n.id, claim.ids),
+						eq(n.pushState, "sending"),
+						eq(n.pushClaimToken, claim.token),
 					),
-				)
-				.returning({ id: schema.notifications.id });
-			return rows.length === ids.length;
-		},
-
-		async markPushDelivered(ids, deliveredAt) {
-			if (ids.length === 0) return;
-			await db
-				.update(schema.notifications)
-				.set({
-					pushState: "delivered",
-					pushDeliveredAt: deliveredAt,
-					pushLeaseUntil: null,
-					pushNextAttemptAt: null,
-				})
-				.where(inArray(schema.notifications.id, ids));
-		},
-
-		async markPushSkipped(ids) {
-			if (ids.length === 0) return;
-			await db
-				.update(schema.notifications)
-				.set({ pushState: "skipped", pushLeaseUntil: null })
-				.where(inArray(schema.notifications.id, ids));
-		},
-
-		async markPushFailed(ids, nextAttemptAt) {
-			if (ids.length === 0) return;
-			await db
-				.update(schema.notifications)
-				.set({
-					pushState: nextAttemptAt ? "pending" : "failed",
-					pushLeaseUntil: null,
-					pushNextAttemptAt: nextAttemptAt,
-				})
-				.where(inArray(schema.notifications.id, ids));
+				);
 		},
 
 		async listPushSubscriptions(userId) {

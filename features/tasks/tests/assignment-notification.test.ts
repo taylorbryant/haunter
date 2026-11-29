@@ -8,6 +8,8 @@ import type { AppContext } from "@/app-context";
 import type {
 	NotificationRepository,
 	PendingPushNotification,
+	PushClaim,
+	PushOutcome,
 	StoredPushSubscription,
 } from "@/features/notifications/ports";
 import { createTaskAssignmentNotification } from "@/features/tasks/lib/task-assignment-notifications";
@@ -255,15 +257,17 @@ describe("task assignment push channel", () => {
 					async listPushSubscriptions() {
 						return [subscription];
 					},
-					async claimPush() {
-						return true;
+					async claimPush(ids: string[]) {
+						return { ids, token: "test-claim" };
 					},
 					async countUnread() {
 						return 1;
 					},
 					async deletePushSubscription() {},
-					async markPushDelivered(ids: string[]) {
-						delivered.push(ids);
+					async finishPush(claim: PushClaim, outcome: PushOutcome) {
+						expect(claim.token).toBe("test-claim");
+						expect(outcome.state).toBe("delivered");
+						delivered.push(claim.ids);
 					},
 				},
 				webPush: {

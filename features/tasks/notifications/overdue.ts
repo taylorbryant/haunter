@@ -17,7 +17,7 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 		push: async ({ payload, ctx, channel }) => {
 			const ids = payload.notificationIds;
 			if (!ctx.ports.webPush.isConfigured()) {
-				await ctx.ports.notificationInbox.markPushSkipped(ids);
+				await ctx.ports.notificationInbox.markPushSkipped(ids, payload.attempt);
 				return {
 					channel,
 					status: "skipped",
@@ -28,7 +28,7 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 			const subscriptions =
 				await ctx.ports.notificationInbox.listPushSubscriptions(payload.userId);
 			if (subscriptions.length === 0) {
-				await ctx.ports.notificationInbox.markPushSkipped(ids);
+				await ctx.ports.notificationInbox.markPushSkipped(ids, payload.attempt);
 				return {
 					channel,
 					status: "skipped",
@@ -37,7 +37,12 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 			}
 
 			const leaseUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-			if (!(await ctx.ports.notificationInbox.claimPush(ids, leaseUntil))) {
+			const claim = await ctx.ports.notificationInbox.claimPush(
+				ids,
+				leaseUntil,
+				payload.attempt,
+			);
+			if (!claim) {
 				return {
 					channel,
 					status: "skipped",
@@ -90,10 +95,10 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 				({ result }) => result.status === "sent",
 			).length;
 			if (sent > 0) {
-				await ctx.ports.notificationInbox.markPushDelivered(
-					ids,
-					new Date().toISOString(),
-				);
+				await ctx.ports.notificationInbox.finishPush(claim, {
+					state: "delivered",
+					deliveredAt: new Date().toISOString(),
+				});
 				return { channel, status: "sent", provider: "web-push" };
 			}
 
@@ -102,10 +107,10 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 				({ result }) => result.status === "failed",
 			);
 			if (transientFailure) {
-				await ctx.ports.notificationInbox.markPushFailed(
-					ids,
-					payload.attempt >= 3 ? null : retryAt,
-				);
+				await ctx.ports.notificationInbox.finishPush(claim, {
+					state: "failed",
+					nextAttemptAt: payload.attempt >= 3 ? null : retryAt,
+				});
 				return {
 					channel,
 					status: "failed",
@@ -113,7 +118,7 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 				};
 			}
 
-			await ctx.ports.notificationInbox.markPushSkipped(ids);
+			await ctx.ports.notificationInbox.finishPush(claim, { state: "skipped" });
 			return {
 				channel,
 				status: "skipped",

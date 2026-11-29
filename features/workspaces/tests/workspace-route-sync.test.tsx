@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, mock, test } from "bun:test";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { StrictMode, type ReactNode } from "react";
+import { type ReactNode, StrictMode } from "react";
 import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
 
 let activeId = "original";
@@ -20,7 +20,7 @@ mock.module("@/components/session-recovery-provider", () => ({
 	useProtectedRequestsEnabled: () => !blocked,
 }));
 mock.module("@/components/app-session-provider", () => ({
-	useAppSession: () => ({ activeWorkspaceId: activeId }),
+	useAppSession: () => ({ user: { id: "user" }, activeWorkspaceId: activeId }),
 }));
 mock.module("@/client/auth-client", () => ({
 	authClient: { organization: { setActive } },
@@ -111,4 +111,94 @@ test("an activation from an obsolete session cannot refresh or unlock the destin
 	await act(async () => response.resolve({ error: null }));
 	expect(refresh).not.toHaveBeenCalled();
 	expect(view.result.current.synced).toBe(false);
+});
+
+test.each(["success", "failure"])(
+	"a retired workspace activation cannot publish its late %s",
+	async (outcome) => {
+		const first = Promise.withResolvers<{
+			error: null | { message: string };
+		}>();
+		const second = Promise.withResolvers<{ error: null }>();
+		setActive.mockImplementation(({ organizationId }) =>
+			organizationId === "A" ? first.promise : second.promise,
+		);
+		const mount = (id: string) =>
+			renderHook(() => useWorkspaceRouteSync(id, { syncActive: true }));
+		const old = mount("A");
+		await waitFor(() => expect(setActive).toHaveBeenCalledTimes(1));
+		old.unmount();
+		const current = mount("B");
+		await act(async () => {});
+		expect(setActive).toHaveBeenCalledTimes(1);
+		await act(async () =>
+			first.resolve({
+				error: outcome === "success" ? null : { message: "A failed" },
+			}),
+		);
+		await waitFor(() => expect(setActive).toHaveBeenCalledTimes(2));
+		expect(refresh).not.toHaveBeenCalled();
+		expect(reportError).not.toHaveBeenCalled();
+		await act(async () => second.resolve({ error: null }));
+		expect(refresh).toHaveBeenCalledTimes(1);
+		expect(current.result.current.synced).toBe(false);
+		activeId = "B";
+		current.rerender();
+		expect(current.result.current.synced).toBe(true);
+	},
+);
+
+test("recovery retires a queued workspace write and the route can activate after recovery", async () => {
+	const first = Promise.withResolvers<{ error: null }>();
+	setActive.mockImplementation(() => first.promise);
+	const view = renderHook(
+		({ id }) => useWorkspaceRouteSync(id, { syncActive: true }),
+		{ initialProps: { id: "A" } },
+	);
+	await waitFor(() => expect(setActive).toHaveBeenCalledTimes(1));
+	view.rerender({ id: "B" });
+	epoch++;
+	blocked = true;
+	await act(async () => first.resolve({ error: null }));
+	expect(setActive.mock.calls.map(([input]) => input.organizationId)).toEqual([
+		"A",
+	]);
+	expect(refresh).not.toHaveBeenCalled();
+	expect(view.result.current.synced).toBe(false);
+	view.rerender({ id: "B" });
+	blocked = false;
+	view.rerender({ id: "B" });
+	await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+	expect(setActive.mock.calls.map(([input]) => input.organizationId)).toEqual([
+		"A",
+		"B",
+	]);
+});
+
+test("returning to the cached workspace waits for the newer server write and skips an obsolete queued route", async () => {
+	const first = Promise.withResolvers<{ error: null }>();
+	const last = Promise.withResolvers<{ error: null }>();
+	setActive.mockImplementation(({ organizationId }) =>
+		organizationId === "A" ? first.promise : last.promise,
+	);
+	const view = renderHook(
+		({ id }) => useWorkspaceRouteSync(id, { syncActive: true }),
+		{ initialProps: { id: "A" } },
+	);
+	await waitFor(() => expect(setActive).toHaveBeenCalledTimes(1));
+	view.rerender({ id: "B" });
+	view.rerender({ id: "original" });
+	const header = renderHook(() => useWorkspaceRouteSync("original"));
+	expect(view.result.current.synced).toBe(false);
+	expect(header.result.current.synced).toBe(false);
+	await act(async () => first.resolve({ error: null }));
+	expect(setActive.mock.calls.map(([input]) => input.organizationId)).toEqual([
+		"A",
+		"original",
+	]);
+	expect(view.result.current.synced).toBe(false);
+	await act(async () => last.resolve({ error: null }));
+	expect(refresh).toHaveBeenCalledTimes(1);
+	expect(view.result.current.synced).toBe(true);
+	expect(header.result.current.synced).toBe(true);
 });

@@ -48,7 +48,7 @@ export const TaskReminderNotification = defineNotification("tasks.reminder", {
 		push: async ({ payload, ctx, channel }) => {
 			const ids = payload.notificationIds;
 			if (!ctx.ports.webPush.isConfigured()) {
-				await ctx.ports.notificationInbox.markPushSkipped(ids);
+				await ctx.ports.notificationInbox.markPushSkipped(ids, payload.attempt);
 				return {
 					channel,
 					status: "skipped",
@@ -59,7 +59,7 @@ export const TaskReminderNotification = defineNotification("tasks.reminder", {
 			const subscriptions =
 				await ctx.ports.notificationInbox.listPushSubscriptions(payload.userId);
 			if (subscriptions.length === 0) {
-				await ctx.ports.notificationInbox.markPushSkipped(ids);
+				await ctx.ports.notificationInbox.markPushSkipped(ids, payload.attempt);
 				return {
 					channel,
 					status: "skipped",
@@ -68,7 +68,12 @@ export const TaskReminderNotification = defineNotification("tasks.reminder", {
 			}
 
 			const leaseUntil = new Date(Date.now() + 10 * MINUTE_MS).toISOString();
-			if (!(await ctx.ports.notificationInbox.claimPush(ids, leaseUntil))) {
+			const claim = await ctx.ports.notificationInbox.claimPush(
+				ids,
+				leaseUntil,
+				payload.attempt,
+			);
+			if (!claim) {
 				return {
 					channel,
 					status: "skipped",
@@ -121,19 +126,19 @@ export const TaskReminderNotification = defineNotification("tasks.reminder", {
 			);
 
 			if (results.some(({ result }) => result.status === "sent")) {
-				await ctx.ports.notificationInbox.markPushDelivered(
-					ids,
-					new Date().toISOString(),
-				);
+				await ctx.ports.notificationInbox.finishPush(claim, {
+					state: "delivered",
+					deliveredAt: new Date().toISOString(),
+				});
 				return { channel, status: "sent", provider: "web-push" };
 			}
 
 			if (results.some(({ result }) => result.status === "failed")) {
 				const retryAt = new Date(Date.now() + 60 * MINUTE_MS).toISOString();
-				await ctx.ports.notificationInbox.markPushFailed(
-					ids,
-					payload.attempt >= 3 ? null : retryAt,
-				);
+				await ctx.ports.notificationInbox.finishPush(claim, {
+					state: "failed",
+					nextAttemptAt: payload.attempt >= 3 ? null : retryAt,
+				});
 				return {
 					channel,
 					status: "failed",
@@ -141,7 +146,7 @@ export const TaskReminderNotification = defineNotification("tasks.reminder", {
 				};
 			}
 
-			await ctx.ports.notificationInbox.markPushSkipped(ids);
+			await ctx.ports.notificationInbox.finishPush(claim, { state: "skipped" });
 			return {
 				channel,
 				status: "skipped",
@@ -173,10 +178,14 @@ export async function deliverTaskReminderNotifications(
 			reminderItems.map((item) => item.id),
 		),
 	);
-	const staleIds = reminderItems
-		.filter((item) => !validIds.has(item.id))
-		.map((item) => item.id);
-	await ctx.ports.notificationInbox.markPushSkipped(staleIds);
+	for (const group of groupReminders(
+		reminderItems.filter((item) => !validIds.has(item.id)),
+	)) {
+		await ctx.ports.notificationInbox.markPushSkipped(
+			group.map((item) => item.id),
+			group[0].pushAttempts + 1,
+		);
+	}
 
 	let deliveryGroups = 0;
 	const deliveryErrors: unknown[] = [];

@@ -36,7 +36,10 @@ export const notificationPreferences = {
 				delivery.userId,
 			);
 			if (preferences.overdueTasksEnabled) return { deliver: true };
-			await notificationInbox.markPushSkipped(delivery.notificationIds);
+			await notificationInbox.markPushSkipped(
+				delivery.notificationIds,
+				delivery.attempt,
+			);
 			return {
 				deliver: false,
 				reason: "Overdue notifications are disabled.",
@@ -48,7 +51,10 @@ export const notificationPreferences = {
 				delivery.userId,
 			);
 			if (preferences.taskAssignmentsEnabled) return { deliver: true };
-			await notificationInbox.markPushSkipped(delivery.notificationIds);
+			await notificationInbox.markPushSkipped(
+				delivery.notificationIds,
+				delivery.attempt,
+			);
 			return {
 				deliver: false,
 				reason: "Task assignment notifications are disabled.",
@@ -60,7 +66,10 @@ export const notificationPreferences = {
 				delivery.userId,
 			);
 			if (preferences.taskRemindersEnabled) return { deliver: true };
-			await notificationInbox.markPushSkipped(delivery.notificationIds);
+			await notificationInbox.markPushSkipped(
+				delivery.notificationIds,
+				delivery.attempt,
+			);
 			return {
 				deliver: false,
 				reason: "Task reminders are disabled.",
