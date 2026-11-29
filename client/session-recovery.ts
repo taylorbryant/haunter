@@ -1,26 +1,21 @@
 import { ContractError } from "@beignet/core/client";
+import { type ActorRefFrom, createActor } from "xstate";
+import {
+	createSessionCheck,
+	type SessionSnapshot,
+	sessionRecoveryMachine,
+	sessionSnapshot,
+	type VerifiedSession,
+	type VerifySession,
+} from "./session-recovery-machine";
 
-export type SessionStatus =
-	| "authenticated"
-	| "checking"
-	| "expired"
-	| "account-changed"
-	| "access-lost"
-	| "error";
-export type SessionSnapshot = {
-	status: SessionStatus;
-	blocked: boolean;
-	/** Retain restrictions across pending/failed checks until verification succeeds. */
-	contentAccess: "available" | "read-only" | "hidden";
-	message: string | null;
-	workspaceId: string | null;
-	role: string | null;
-};
-export type VerifiedSession = {
-	userId: string;
-	workspaceId: string | null;
-	role: string | null;
-};
+export {
+	type SessionSnapshot,
+	type SessionStatus,
+	type VerifiedSession,
+	WorkspaceAccessError,
+	WorkspaceSelectionError,
+} from "./session-recovery-machine";
 
 export function isAuthenticationError(error: unknown): boolean {
 	return (
@@ -30,33 +25,42 @@ export function isAuthenticationError(error: unknown): boolean {
 }
 
 export class SessionRecovery {
+	private readonly actor: ActorRefFrom<typeof sessionRecoveryMachine>;
 	private snapshot: SessionSnapshot;
-	private listeners = new Set<() => void>();
-	private flight: Promise<boolean> | null = null;
-	private abort: AbortController | null = null;
-	private generation = 0;
-	private automaticRecoveryUsed = false;
-	private disposed = false;
+	private readonly listeners = new Set<() => void>();
 
 	constructor(
 		readonly userId: string,
-		private verify: (
-			signal: AbortSignal,
-			recover: boolean,
-		) => Promise<VerifiedSession | null>,
-		initial: { workspaceId: string | null; role: string | null },
+		verify: VerifySession,
+		initial: Pick<VerifiedSession, "workspaceId" | "role">,
 	) {
-		this.snapshot = {
-			status: "authenticated",
-			blocked: false,
-			contentAccess: "available",
-			message: null,
-			...initial,
-		};
+		this.actor = createActor(sessionRecoveryMachine, {
+			input: {
+				userId,
+				verify,
+				membership: { workspaceId: initial.workspaceId, role: initial.role },
+			},
+		}).start();
+		let membership = this.actor.getSnapshot().context.membership;
+		this.snapshot = sessionSnapshot(this.actor.getSnapshot());
+		this.actor.subscribe((state) => {
+			const next = sessionSnapshot(state);
+			const previous = this.snapshot;
+			if (
+				next.status === previous.status &&
+				next.message === previous.message &&
+				next.contentAccess === previous.contentAccess &&
+				state.context.membership === membership
+			)
+				return;
+			membership = state.context.membership;
+			this.snapshot = next;
+			for (const listener of this.listeners) listener();
+		});
 	}
 	getSnapshot = () => this.snapshot;
 	get epoch() {
-		return this.generation;
+		return this.actor.getSnapshot().context.epoch;
 	}
 	subscribe = (listener: () => void) => {
 		this.listeners.add(listener);
@@ -64,129 +68,33 @@ export class SessionRecovery {
 			this.listeners.delete(listener);
 		};
 	};
-	private publish(next: Partial<SessionSnapshot>) {
-		this.snapshot = { ...this.snapshot, ...next };
-		for (const listener of this.listeners) listener();
-	}
-	/** Ignore failures from requests started before a newer identity check. */
 	rejectRequest(epoch: number) {
-		if (this.disposed || epoch !== this.generation || this.snapshot.blocked)
-			return;
-		this.invalidate();
-		this.publish({ status: "checking", blocked: true, message: null });
-		if (this.automaticRecoveryUsed) {
-			this.publish({
-				status: "error",
-				message:
-					"Your session could not resume saving. Check your sign-in to try again.",
-			});
-			return;
-		}
-		this.automaticRecoveryUsed = true;
-		void this.check();
+		this.actor.send({ type: "UNAUTHORIZED", epoch });
 	}
 	invalidate() {
-		this.generation++;
-		this.abort?.abort();
-		this.flight = null;
+		this.actor.send({ type: "INVALIDATE" });
 	}
-	/** An explicit sign-in/auth-change supersedes an older check. */
 	recheck() {
-		this.invalidate();
-		this.automaticRecoveryUsed = false;
-		this.publish({ blocked: true, status: "checking", message: null });
-		return this.check(true);
-	}
-	check(explicit = false): Promise<boolean> {
-		if (this.disposed) return Promise.resolve(false);
-		if (this.flight) return this.flight;
-		if (
-			!explicit &&
-			["account-changed", "access-lost", "error"].includes(this.snapshot.status)
-		)
+		if (this.actor.getSnapshot().status !== "active")
 			return Promise.resolve(false);
-		const generation = this.generation;
-		const recovering = this.snapshot.blocked;
-		const abort = new AbortController();
-		this.abort = abort;
-		const flight = Promise.resolve().then(async () => {
-			try {
-				const session = await this.verify(
-					AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]),
-					recovering,
-				);
-				if (this.disposed || generation !== this.generation) return false;
-				if (!session) {
-					this.generation++;
-					this.publish({ status: "expired", blocked: true, message: null });
-					return false;
-				}
-				if (session.userId !== this.userId) {
-					this.generation++;
-					this.publish({
-						status: "account-changed",
-						blocked: true,
-						contentAccess: "hidden",
-						message:
-							"Another account is signed in. Sign in to the original account to recover your draft.",
-					});
-					return false;
-				}
-				this.publish({
-					status: "authenticated",
-					blocked: false,
-					contentAccess: "available",
-					message: null,
-					workspaceId: session.workspaceId,
-					role: session.role,
-				});
-				return true;
-			} catch (error) {
-				if (
-					this.disposed ||
-					generation !== this.generation ||
-					abort.signal.aborted
-				)
-					return false;
-				if (error instanceof WorkspaceSelectionError && !recovering) {
-					return this.recheck();
-				}
-				if (error instanceof WorkspaceAccessError) {
-					this.generation++;
-					this.publish({
-						status: "access-lost",
-						blocked: true,
-						contentAccess:
-							this.snapshot.contentAccess === "hidden" ? "hidden" : "read-only",
-						message:
-							"Your workspace access changed. Download your draft or contact a workspace owner.",
-					});
-				} else if (recovering) {
-					this.publish({
-						status: "error",
-						blocked: true,
-						message:
-							"Your connection could not be checked. Your draft is still here. Try again when you are online.",
-					});
-				}
-				// Network failure during a healthy check is not evidence of expiry.
-				return false;
-			} finally {
-				if (this.flight === flight) this.flight = null;
-			}
-		});
-		this.flight = flight;
-		return flight;
+		const request = createSessionCheck();
+		this.actor.send({ type: "RECHECK", request });
+		return request.result;
+	}
+	check(explicit = false) {
+		const state = this.actor.getSnapshot();
+		if (state.status !== "active") return Promise.resolve(false);
+		if (state.context.pending) return state.context.pending.result;
+		const request = createSessionCheck();
+		this.actor.send({ type: "CHECK", explicit, request });
+		return request.result;
 	}
 	stop() {
-		this.disposed = true;
 		this.invalidate();
+		this.actor.stop();
 		this.listeners.clear();
 	}
 }
-
-export class WorkspaceAccessError extends Error {}
-export class WorkspaceSelectionError extends Error {}
 
 let browserRecovery: SessionRecovery | null = null;
 export function getBrowserSessionRecovery() {
