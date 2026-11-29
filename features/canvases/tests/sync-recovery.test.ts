@@ -1,15 +1,16 @@
 import { expect, spyOn, test } from "bun:test";
 import {
 	createTLStore,
-	defaultShapeUtils,
 	defaultBindingUtils,
+	defaultShapeUtils,
 	type TLPage,
 	type TLStoreSnapshot,
 } from "tldraw";
+import type { DurableDraftStorage } from "@/client/durable-drafts";
+import type { LocalDraft } from "@/client/local-drafts";
 import { CanvasSyncRecovery } from "../client/sync-recovery";
 import { canvasFingerprint, normalizeCanvasSnapshot } from "../lib/document";
-import type { LocalDraft } from "@/client/local-drafts";
-import type { DurableDraftStorage } from "@/client/durable-drafts";
+
 const pageId = "page:page" as TLPage["id"];
 const identity = {
 	userId: "one",
@@ -255,4 +256,108 @@ test("an in-flight acknowledgement cannot discard a newer edit followed by undo"
 		released.resolve();
 		f.recovery.dispose();
 	}
+});
+
+test("a paused canvas can retry local storage and still requires a receipt after resuming", async () => {
+	const f = fixture();
+	try {
+		f.recovery.pause();
+		const persist = f.storage.persist;
+		f.storage.persist = async () => {
+			throw new Error("quota");
+		};
+		f.store.update(pageId, (page) => ({
+			...page,
+			name: "Edited during pause",
+		}));
+		await expect(f.recovery.flushLocal()).rejects.toThrow("quota");
+		expect(f.recovery.getSnapshot()).toMatchObject({
+			status: "storage-error",
+			remotePaused: true,
+			locallySaved: false,
+		});
+
+		f.storage.persist = persist;
+		await f.recovery.flushLocal();
+		expect(f.recovery.getSnapshot()).toMatchObject({
+			status: "paused",
+			dirty: true,
+			locallySaved: true,
+		});
+		expect(await f.recovery.flushServer()).toBe(false);
+		f.recovery.resume();
+		expect(f.recovery.getSnapshot().status).toBe("pending");
+		const flushed = f.recovery.flushServer();
+		f.recovery.acknowledge(await canvasFingerprint(f.store.getStoreSnapshot()));
+		expect(await flushed).toBe(true);
+		expect(f.rows.size).toBe(0);
+	} finally {
+		f.recovery.dispose();
+	}
+});
+
+test("a different receipt arriving during deletion restores the local copy", async () => {
+	const f = fixture();
+	const entered = Promise.withResolvers<void>();
+	const released = Promise.withResolvers<void>();
+	const discard = f.storage.discard;
+	f.storage.discard = async (key) => {
+		entered.resolve();
+		await released.promise;
+		await discard(key);
+	};
+	try {
+		const previous = await canvasFingerprint(f.store.getStoreSnapshot());
+		f.store.update(pageId, (page) => ({ ...page, name: "Keep this drawing" }));
+		await f.recovery.flushLocal();
+		const current = await canvasFingerprint(f.store.getStoreSnapshot());
+		f.recovery.acknowledge(current);
+		await entered.promise;
+		f.recovery.acknowledge(previous);
+		released.resolve();
+		await f.recovery.flushLocal();
+		expect(f.rows.get(f.recovery.identity.key)).toMatchObject({
+			baseVersion: previous,
+			payload: { store: { [pageId]: { name: "Keep this drawing" } } },
+		});
+		expect(f.recovery.getSnapshot()).toMatchObject({
+			status: "pending",
+			dirty: true,
+			locallySaved: true,
+		});
+		f.recovery.acknowledge(current);
+		expect(await f.recovery.flushServer()).toBe(true);
+		expect(f.rows.size).toBe(0);
+	} finally {
+		released.resolve();
+		f.recovery.dispose();
+	}
+});
+
+test("unmount drains the last edit after an older in-flight write fails", async () => {
+	const f = fixture();
+	const entered = Promise.withResolvers<void>();
+	const released = Promise.withResolvers<void>();
+	const persist = f.storage.persist;
+	f.storage.persist = async () => {
+		entered.resolve();
+		await released.promise;
+		throw new Error("old write failed");
+	};
+	f.store.update(pageId, (page) => ({ ...page, name: "First edit" }));
+	const flushing = f.recovery.flushLocal();
+	await entered.promise;
+	f.storage.persist = persist;
+	f.store.update(pageId, (page) => ({ ...page, name: "Final edit" }));
+	f.recovery.dispose();
+	released.resolve();
+	await flushing;
+	expect(
+		f.rows.get(f.recovery.identity.key)?.payload.store[pageId],
+	).toMatchObject({ name: "Final edit" });
+	expect(f.recovery.getSnapshot()).toMatchObject({
+		dirty: true,
+		locallySaved: true,
+		error: null,
+	});
 });

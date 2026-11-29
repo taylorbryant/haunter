@@ -1,10 +1,16 @@
 import type { TLStore, TLStoreSnapshot } from "tldraw";
+import { type ActorRefFrom, createActor, waitFor } from "xstate";
 import type {
 	DurableDraftIdentity,
 	DurableDraftSnapshot,
 	DurableDraftStorage,
 } from "@/client/durable-drafts";
-import { canvasFingerprint, canonicalCanvas } from "../lib/document";
+import { canonicalCanvas } from "../lib/document";
+import {
+	canvasRecoveryMachine,
+	isCanvasConfirmed,
+	storageSettled,
+} from "./sync-recovery-machine";
 
 /**
  * Quiet time after the last document change before the recovery copy is
@@ -18,18 +24,7 @@ export const CANVAS_RECOVERY_CAPTURE_MAX_WAIT_MS = 1000;
 /** A recovery copy only. Live merging and undo remain entirely inside tldraw sync. */
 export class CanvasSyncRecovery {
 	readonly identity: DurableDraftIdentity;
-	private listeners = new Set<() => void>();
-	private value: TLStoreSnapshot;
-	private encoded: string;
-	private acknowledged: string | null = null;
-	private pending: Promise<void> = Promise.resolve();
-	private version = 0;
-	private saved = true;
-	private uncaptured = false;
-	private documentChanged = false;
-	private locallySaved = true;
-	private error: unknown = null;
-	private paused = false;
+	private readonly actor: ActorRefFrom<typeof canvasRecoveryMachine>;
 	private unregister: () => void;
 	private captureTimer: ReturnType<typeof setTimeout> | null = null;
 	private captureDeadline = 0;
@@ -38,7 +33,7 @@ export class CanvasSyncRecovery {
 	constructor(
 		readonly store: TLStore,
 		identity: Omit<DurableDraftIdentity, "key" | "resourceType">,
-		private storage: DurableDraftStorage<TLStoreSnapshot>,
+		storage: DurableDraftStorage<TLStoreSnapshot>,
 		private reconnect: () => void,
 		options: { captureDebounceMs?: number; captureMaxWaitMs?: number } = {},
 	) {
@@ -57,21 +52,46 @@ export class CanvasSyncRecovery {
 				crypto.randomUUID(),
 			]),
 		};
-		this.value = store.getStoreSnapshot();
-		this.encoded = canonicalCanvas(this.value);
-		// Mark edits synchronously, so navigation guards and downloads see the
-		// final keystroke at once; the serialized copy itself is captured after a
-		// quiet period (or the max wait) rather than on every store event.
+		// An IndexedDB write already in progress can finish after its invocation
+		// is canceled. Serialize operations for this tab's recovery key so the
+		// next capture always has the final write.
+		let writes = Promise.resolve();
+		const enqueue = (signal: AbortSignal, write: () => Promise<void>) => {
+			const next = writes.then(() => {
+				if (!signal.aborted) return write();
+			});
+			writes = next.catch(() => {});
+			return next;
+		};
+		this.actor = createActor(canvasRecoveryMachine, {
+			input: {
+				value: store.getStoreSnapshot(),
+				persist: (payload, baseVersion, signal) =>
+					enqueue(signal, () =>
+						storage.persist({
+							...this.identity,
+							payload,
+							baseVersion,
+							status: "unsaved",
+							updatedAt: new Date().toISOString(),
+							writeId: crypto.randomUUID(),
+						}),
+					),
+				discard: (signal) =>
+					enqueue(signal, () => storage.discard(this.identity.key)),
+			},
+		}).start();
 		const mark = (source: "user" | "remote") => {
-			this.documentChanged = true;
-			if (source !== "user") return;
-			// A pre-edit receipt cannot prove that an edit followed by undo was
-			// saved. Invalidate it at the edit, so a later receipt stays valid even
-			// when it arrives before the debounced capture.
-			this.acknowledged = null;
-			if (this.uncaptured) return;
-			this.uncaptured = true;
-			this.publish();
+			// tldraw can emit many record changes per frame during a drag.
+			const { capture } = this.actor.getSnapshot().value;
+			if (
+				capture === "userEdited" ||
+				(source === "remote" && capture === "remoteChanged")
+			)
+				return;
+			this.actor.send({
+				type: source === "user" ? "USER_EDIT" : "REMOTE_EDIT",
+			});
 		};
 		const stops = [...store.scopedTypes.document].flatMap((type) => [
 			store.sideEffects.registerAfterCreateHandler(type, (_record, source) =>
@@ -93,35 +113,41 @@ export class CanvasSyncRecovery {
 		};
 	}
 	subscribe = (listener: () => void) => {
-		this.listeners.add(listener);
-		return () => {
-			this.listeners.delete(listener);
-		};
+		let previous = this.actor.getSnapshot();
+		const subscription = this.actor.subscribe((state) => {
+			if (state === previous) return;
+			previous = state;
+			listener();
+		});
+		return () => subscription.unsubscribe();
 	};
-	private publish() {
-		for (const listener of this.listeners) listener();
-	}
-	getSnapshot = (): DurableDraftSnapshot<TLStoreSnapshot> => ({
-		value: this.uncaptured ? this.store.getStoreSnapshot() : this.value,
-		serverValue: this.value,
-		serverVersion: this.acknowledged,
-		dirty: this.uncaptured || !this.saved,
-		locallySaved: !this.uncaptured && this.locallySaved,
-		remotePaused: this.paused,
-		error: this.error,
-		validationError: null,
-		status: this.error
-			? "storage-error"
-			: this.paused
-				? "paused"
-				: this.uncaptured
-					? "saving-local"
-					: this.saved
+	getSnapshot = (): DurableDraftSnapshot<TLStoreSnapshot> => {
+		const state = this.actor.getSnapshot();
+		const { value, receipt, error } = state.context;
+		const edited = state.matches({ capture: "userEdited" });
+		const locallySaved = !edited && state.matches({ local: "safe" });
+		const dirty = !isCanvasConfirmed(state);
+		const remotePaused = state.matches({ session: "paused" });
+		return {
+			value: edited ? this.store.getStoreSnapshot() : value,
+			serverValue: value,
+			serverVersion: receipt,
+			locallySaved,
+			dirty,
+			remotePaused,
+			error,
+			validationError: null,
+			status: error
+				? "storage-error"
+				: remotePaused
+					? "paused"
+					: !dirty
 						? "saved"
-						: this.locallySaved
+						: locallySaved
 							? "pending"
 							: "saving-local",
-	});
+		};
+	};
 	private scheduleCapture() {
 		const now = Date.now();
 		if (this.captureTimer === null)
@@ -132,118 +158,66 @@ export class CanvasSyncRecovery {
 			Math.max(0, Math.min(this.captureDebounceMs, this.captureDeadline - now)),
 		);
 	}
-	private capture = () => {
+	private capture = (receipt?: string) => {
 		if (this.captureTimer !== null) {
 			clearTimeout(this.captureTimer);
 			this.captureTimer = null;
 		}
-		if (!this.documentChanged) return;
-		this.documentChanged = false;
-		const next = this.store.getStoreSnapshot();
-		const encoded = canonicalCanvas(next);
-		const wasUncaptured = this.uncaptured;
-		this.uncaptured = false;
-		if (encoded === this.encoded) {
-			if (wasUncaptured) {
-				// Edits that cancelled out before this capture (create, then undo)
-				// may still have reached the server as intermediate pushes, so the
-				// copy stays unsaved until a receipt matches the current state.
-				// Advance even if an earlier acknowledgement is still deleting its
-				// copy asynchronously; it must not mark these newer edits saved.
-				this.version++;
-				this.saved = false;
-				this.locallySaved = false;
-				this.queueSave();
-				this.publish();
-			}
+		const state = this.actor.getSnapshot();
+		if (state.matches({ capture: "current" })) {
+			if (receipt !== undefined && receipt !== state.context.receipt)
+				this.actor.send({ type: "RECEIPT", fingerprint: receipt });
 			return;
 		}
-		this.value = next;
-		this.encoded = encoded;
-		this.version++;
-		this.saved = false;
-		this.locallySaved = false;
-		this.publish();
-		this.queueSave();
-	};
-	private queueSave() {
-		const value = this.value,
-			version = this.version;
-		this.pending = this.pending
-			.catch(() => {})
-			.then(async () => {
-				if (version !== this.version) return;
-				const fingerprint = await canvasFingerprint(value);
-				if (fingerprint === this.acknowledged) {
-					await this.storage.discard(this.identity.key);
-					if (version === this.version) {
-						this.saved = true;
-						this.locallySaved = true;
-						this.error = null;
-					}
-				} else {
-					await this.storage.persist({
-						...this.identity,
-						payload: value,
-						baseVersion: this.acknowledged,
-						status: "unsaved",
-						updatedAt: new Date().toISOString(),
-						writeId: crypto.randomUUID(),
-					});
-					if (version === this.version) {
-						this.locallySaved = true;
-						this.error = null;
-					}
-				}
-				this.publish();
-			})
-			.catch((error) => {
-				this.error = error;
-				this.locallySaved = false;
-				this.publish();
-				throw error;
-			});
-		void this.pending.catch(() => {});
-	}
-	acknowledge = (fingerprint: string) => {
+		const value = this.store.getStoreSnapshot();
+		const encoded = canonicalCanvas(value);
 		if (
-			fingerprint === this.acknowledged &&
-			!this.documentChanged &&
-			!this.error
-		)
+			state.matches({ capture: "remoteChanged" }) &&
+			encoded === state.context.encoded
+		) {
+			this.actor.send({ type: "CAPTURE_UNCHANGED", receipt });
 			return;
-		this.acknowledged = fingerprint;
-		const version = this.version;
-		this.capture();
-		// A changed capture already queued its save with this receipt. Recheck
-		// an existing copy only when the capture did not queue a new version.
-		if (!this.saved && this.version === version) this.queueSave();
+		}
+		this.actor.send({ type: "CAPTURED", value, encoded, receipt });
+	};
+	acknowledge = (fingerprint: string) => {
+		this.capture(fingerprint);
+		if (this.actor.getSnapshot().matches({ copy: "storageError" }))
+			this.actor.send({ type: "RETRY" });
 	};
 	pause = () => {
-		this.paused = true;
+		this.actor.send({ type: "PAUSE" });
 		this.reconnect();
-		this.publish();
 	};
 	resume = () => {
-		this.paused = false;
+		this.actor.send({ type: "RESUME" });
 		this.reconnect();
-		this.publish();
 	};
 	flushLocal = async () => {
 		this.capture();
-		if (this.error) this.queueSave();
-		await this.pending;
+		if (this.actor.getSnapshot().matches({ copy: "storageError" }))
+			this.actor.send({ type: "RETRY" });
+		const state = await waitFor(this.actor, storageSettled);
+		if (state.matches({ copy: "storageError" })) throw state.context.error;
 	};
 	flushServer = async () => {
 		await this.flushLocal();
-		const deadline = Date.now() + 3000;
-		while (!this.saved && !this.paused && Date.now() < deadline)
-			await new Promise((r) => setTimeout(r, 30));
-		return this.saved;
+		try {
+			const state = await waitFor(
+				this.actor,
+				(next) =>
+					isCanvasConfirmed(next) || next.matches({ session: "paused" }),
+				{ timeout: 3000 },
+			);
+			return isCanvasConfirmed(state);
+		} catch {
+			return false;
+		}
 	};
 	dispose() {
-		this.capture();
 		this.unregister();
-		void this.pending.catch(() => {});
+		this.capture();
+		// A final capture must reach storage even when the editor unmounts.
+		void waitFor(this.actor, storageSettled).then(() => this.actor.stop());
 	}
 }
