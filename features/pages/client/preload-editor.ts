@@ -1,5 +1,4 @@
 import type { PageMeta } from "@/features/pages/schemas";
-
 import { loadPageBody } from "../components/lazy-page-body";
 
 /** Load code on intent. The confirmed page still owns the collaboration session. */
@@ -12,9 +11,14 @@ export function warmPageEditor() {
 
 /** Start document setup before the editor competes with the create request. */
 export function warmNewPage() {
-	void import("@/features/documents/client/session")
-		.then(loadPageBody)
-		.catch(() => undefined);
+	const sessionCode = import("@/features/documents/client/session");
+	// On touch the title and keyboard need the route chunks first. Let the
+	// destination request its editor body while the session connects.
+	if (window.matchMedia("(hover: none)").matches) {
+		void sessionCode.catch(() => undefined);
+		return;
+	}
+	void sessionCode.then(loadPageBody).catch(() => undefined);
 }
 
 /** Connect a confirmed new page while its Next route is still loading. */
