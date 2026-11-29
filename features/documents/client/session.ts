@@ -1,7 +1,7 @@
 "use client";
 
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { toPromise } from "xstate";
+import { createActor, toPromise } from "xstate";
 import * as Y from "yjs";
 import { apiClient } from "@/client";
 import { draftRegistry } from "@/client/draft-registry";
@@ -28,6 +28,7 @@ import {
 	saveDocumentReceipt,
 } from "./local-store";
 import { downloadPageRecovery, pageDocumentStorageKey } from "./recovery-files";
+import { sessionOwnershipMachine } from "./session-ownership-machine";
 
 export type DocumentSnapshot = {
 	generation: number;
@@ -602,16 +603,33 @@ export class PageDocumentSession {
 			},
 		};
 	};
+	startOwnership(evict: () => void) {
+		return createActor(sessionOwnershipMachine, {
+			input: {
+				flushLocal: () => this.flushLocal(),
+				canDispose: () => this.isSafeToDispose(),
+				dispose: () => {
+					// Teardown observers may synchronously open the same page again.
+					evict();
+					this.dispose();
+				},
+			},
+		}).start();
+	}
+	private isSafeToDispose() {
+		return this.snapshot.locallySaved && !this.generationChange;
+	}
 	async destroy(canDispose: () => boolean): Promise<boolean> {
 		try {
 			await this.flushLocal();
 		} catch {
 			return false;
 		}
-		// A page can be reopened while IndexedDB is still flushing. Keep that
-		// session attached, and retain failed writes in the cache for recovery.
-		if (!canDispose() || !this.snapshot.locallySaved || this.generationChange)
-			return false;
+		if (!canDispose() || !this.isSafeToDispose()) return false;
+		this.dispose();
+		return true;
+	}
+	private dispose() {
 		this.disposed = true;
 		this.initialGrant = undefined;
 		clearInterval(this.tokenTimer);
@@ -622,7 +640,6 @@ export class PageDocumentSession {
 		this.local.destroy();
 		this.doc.destroy();
 		this.listeners.clear();
-		return true;
 	}
 }
 
@@ -630,37 +647,32 @@ const sessions = new Map<
 	string,
 	{
 		session: PageDocumentSession;
-		refs: number;
-		timer?: ReturnType<typeof setTimeout>;
+		ownership: ReturnType<PageDocumentSession["startOwnership"]>;
 	}
 >();
 export function acquirePageDocument(options: PageDocumentSession["options"]) {
-	const key = JSON.stringify(options);
+	const { userId, workspaceId, pageId, url } = options;
+	const key = JSON.stringify([userId, workspaceId, pageId, url]);
 	let entry = sessions.get(key);
 	if (!entry) {
-		entry = { session: new PageDocumentSession(options), refs: 0 };
+		const session = new PageDocumentSession(options);
+		const ownership = session.startOwnership(() => {
+			if (sessions.get(key)?.session === session) sessions.delete(key);
+		});
+		entry = { session, ownership };
 		sessions.set(key, entry);
-		void entry.session.start();
+		void session.start();
+	} else {
+		entry.ownership.send({ type: "ACQUIRE" });
 	}
-	clearTimeout(entry.timer);
-	entry.refs++;
-	const current = entry;
-	const disposeWhenUnused = async () => {
-		if (current.refs > 0) return;
-		const disposed = await current.session.destroy(() => current.refs === 0);
-		if (disposed) sessions.delete(key);
-		else if (current.refs === 0)
-			current.timer = setTimeout(() => void disposeWhenUnused(), 60_000);
-	};
+	const { session, ownership } = entry;
 	let released = false;
 	return {
-		session: entry.session,
+		session,
 		release() {
 			if (released) return;
 			released = true;
-			current.refs--;
-			if (current.refs === 0)
-				current.timer = setTimeout(() => void disposeWhenUnused(), 60_000);
+			ownership.send({ type: "RELEASE" });
 		},
 	};
 }
