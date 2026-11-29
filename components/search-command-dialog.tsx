@@ -60,7 +60,8 @@ export function SearchCommandDialog({
 
 	const isCommandMode = query.startsWith(COMMAND_PREFIX);
 	const commandQuery = isCommandMode ? query.slice(COMMAND_PREFIX.length) : "";
-	const debounced = useDebouncedValue(query.trim(), 200);
+	const term = query.trim();
+	const debounced = useDebouncedValue(term, 200);
 
 	const search = useInfiniteQuery({
 		...searchWorkspaceQueryOptions(workspaceId ?? "", debounced, kind),
@@ -69,11 +70,22 @@ export function SearchCommandDialog({
 	});
 	const navigation = useQuery({
 		...getPageNavigationQueryOptions(workspaceId ?? ""),
-		enabled: open && Boolean(workspaceId) && debounced.length === 0,
+		enabled: open && Boolean(workspaceId) && term.length === 0,
 	});
 
+	const searchingCurrentTerm = term.length >= 2 && term === debounced;
+	const recents = navigation.data?.recents ?? [];
+	const recentPages = !term
+		? recents
+		: term.length >= 2 &&
+				(kind === "all" || kind === "page") &&
+				(!searchingCurrentTerm || (!search.data && !search.isError))
+			? recents.filter((page) =>
+					(page.title || "Untitled").toLowerCase().includes(term.toLowerCase()),
+				)
+			: [];
 	const results =
-		!isCommandMode && query.trim() === debounced && debounced.length >= 2
+		!isCommandMode && searchingCurrentTerm
 			? [
 					...new Map(
 						(search.data?.pages.flatMap((page) => page.items) ?? []).map(
@@ -177,7 +189,7 @@ export function SearchCommandDialog({
 								No matching commands.
 							</div>
 						)
-					) : debounced.length === 0 && navigation.isError ? (
+					) : !term && navigation.isError ? (
 						<div className="flex flex-col items-center gap-2 py-6 text-center text-destructive text-sm">
 							<p role="alert">Recent pages could not be loaded.</p>
 							<Button
@@ -189,13 +201,12 @@ export function SearchCommandDialog({
 								Try again
 							</Button>
 						</div>
-					) : debounced.length === 0 &&
-						(navigation.data?.recents.length ?? 0) > 0 ? (
-						<CommandGroup heading="Recent">
-							{navigation.data?.recents.map((item) => (
+					) : recentPages.length > 0 ? (
+						<CommandGroup heading={term ? "Matching recent pages" : "Recent"}>
+							{recentPages.map((item) => (
 								<CommandItem
 									key={item.id}
-									value={item.id}
+									value={`page:${item.id}`}
 									onSelect={() => {
 										close();
 										router.push(`/w/${item.workspaceId}/p/${item.id}`);
@@ -219,10 +230,7 @@ export function SearchCommandDialog({
 								</CommandItem>
 							))}
 						</CommandGroup>
-					) : search.isError &&
-						results.length === 0 &&
-						debounced.length >= 2 &&
-						query.trim() === debounced ? (
+					) : search.isError && results.length === 0 && searchingCurrentTerm ? (
 						<div className="flex flex-col items-center gap-2 py-6 text-center text-destructive text-sm">
 							<p role="alert">Search could not be completed.</p>
 							<Button
@@ -291,13 +299,13 @@ export function SearchCommandDialog({
 						</CommandGroup>
 					) : (
 						<div className="py-6 text-center text-muted-foreground text-sm">
-							{debounced.length === 0
+							{!term
 								? navigation.isFetching
 									? "Loading recent pages..."
 									: "No recently viewed pages."
-								: debounced.length < 2
+								: term.length < 2
 									? "Type at least 2 characters."
-									: search.isFetching || query.trim() !== debounced
+									: search.isFetching || !searchingCurrentTerm
 										? "Searching..."
 										: "No results found."}
 						</div>

@@ -54,7 +54,7 @@ import {
 	buildPageTreeIndex,
 	type PageTreeNode,
 } from "@/features/pages/client/page-tree-controller";
-import { preloadHaunterEditor } from "@/features/pages/client/preload-editor";
+import { warmNewPage } from "@/features/pages/client/preload-editor";
 import {
 	createPageMutationOptions,
 	reconcileCreatedPage,
@@ -389,16 +389,6 @@ export function PageTree({
 		}
 	}
 
-	const prefetchPage = useCallback(
-		(pageId: string) => {
-			if (pageId === activePageId) return;
-			const href = `/w/${workspaceId}/p/${pageId}`;
-			router.prefetch(href);
-			void preloadHaunterEditor().catch(() => undefined);
-		},
-		[activePageId, router, workspaceId],
-	);
-
 	function renderNode(node: PageTreeNode) {
 		const isExpanded = Boolean(expanded[node.id]);
 		return (
@@ -448,7 +438,6 @@ export function PageTree({
 					onCreate={() => createPage(node.id)}
 					onIcon={() => setIconPageId(node.id)}
 					onTrash={() => startTrash(node)}
-					onPrefetch={() => prefetchPage(node.id)}
 				/>
 				{isExpanded && node.children.length > 0 ? (
 					<li>
@@ -502,6 +491,9 @@ export function PageTree({
 					<SidebarGroupAction
 						title="New page"
 						aria-label="New page"
+						onFocus={warmNewPage}
+						onPointerEnter={warmNewPage}
+						onPointerDown={warmNewPage}
 						aria-busy={isCreatingPage}
 						onClick={() => createPage(null)}
 						disabled={isCreatingPage || !synced}

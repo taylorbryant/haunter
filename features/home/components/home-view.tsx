@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { FileTextIcon, ShapesIcon } from "lucide-react";
 import { WorkspaceLink as Link } from "@/client/workspace-navigation";
+import { PageLink } from "@/features/pages/components/page-link";
 import { useState } from "react";
 import { useDeviceTime } from "@/components/device-time-provider";
 import { Button } from "@/components/ui/button";
@@ -39,41 +40,44 @@ function HomeNavigationList({
 }) {
 	return (
 		<ul className="flex list-none flex-col divide-y">
-			{items.map((item) => (
-				<li key={`${item.kind}:${item.id}`} className="text-base sm:text-sm">
-					<Link
-						href={
-							item.kind === "page"
-								? `/w/${workspaceId}/p/${item.id}`
-								: `/w/${workspaceId}/c/${item.id}`
-						}
-						className="keyboard-focus-ring flex min-w-0 items-center gap-3 -mx-2 rounded-md px-2 py-2 hover:bg-accent hover:text-accent-foreground [--keyboard-focus-ring-size:2px]"
-					>
-						<div className="flex size-5 shrink-0 items-center justify-center">
-							{item.icon ??
-								(item.kind === "canvas" ? (
-									<ShapesIcon
-										className="size-4 shrink-0 text-muted-foreground"
-										aria-hidden="true"
-									/>
-								) : (
-									<FileTextIcon
-										className="size-4 shrink-0 text-muted-foreground"
-										aria-hidden="true"
-									/>
-								))}
-						</div>
-						<p className="min-w-0 flex-1 truncate">
-							{item.title || "Untitled"}
-						</p>
-						{showViewedAt && item.lastViewedAt ? (
-							<p className="shrink-0 text-muted-foreground">
-								{formatViewedAt(item.lastViewedAt, now)}
+			{items.map((item) => {
+				const ItemLink = item.kind === "page" ? PageLink : Link;
+				return (
+					<li key={`${item.kind}:${item.id}`} className="text-base sm:text-sm">
+						<ItemLink
+							href={
+								item.kind === "page"
+									? `/w/${workspaceId}/p/${item.id}`
+									: `/w/${workspaceId}/c/${item.id}`
+							}
+							className="keyboard-focus-ring flex min-w-0 items-center gap-3 -mx-2 rounded-md px-2 py-2 hover:bg-accent hover:text-accent-foreground [--keyboard-focus-ring-size:2px]"
+						>
+							<div className="flex size-5 shrink-0 items-center justify-center">
+								{item.icon ??
+									(item.kind === "canvas" ? (
+										<ShapesIcon
+											className="size-4 shrink-0 text-muted-foreground"
+											aria-hidden="true"
+										/>
+									) : (
+										<FileTextIcon
+											className="size-4 shrink-0 text-muted-foreground"
+											aria-hidden="true"
+										/>
+									))}
+							</div>
+							<p className="min-w-0 flex-1 truncate">
+								{item.title || "Untitled"}
 							</p>
-						) : null}
-					</Link>
-				</li>
-			))}
+							{showViewedAt && item.lastViewedAt ? (
+								<p className="shrink-0 text-muted-foreground">
+									{formatViewedAt(item.lastViewedAt, now)}
+								</p>
+							) : null}
+						</ItemLink>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }

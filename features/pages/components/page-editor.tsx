@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentUser } from "@/components/app-session-provider";
 import { Button } from "@/components/ui/button";
@@ -17,21 +16,12 @@ import { setPageSaveState } from "@/features/pages/client/save-state";
 import { useTaskRefetchOptions } from "@/features/tasks/client/use-task-refetch-options";
 import { cn } from "@/lib/utils";
 import { Backlinks } from "./backlinks";
-import { EditorBodySkeleton, PageEditorSkeleton } from "./page-editor-skeleton";
+import { LazyPageBody } from "./lazy-page-body";
+import { PageEditorSkeleton } from "./page-editor-skeleton";
 import { PageIconButton } from "./page-icon-picker";
 import { PageTitleField } from "./page-title-field";
 
 const EMPTY_CONTENT: import("@/features/pages/schemas").BlockJson[] = [];
-
-const HaunterEditor = dynamic(() => import("./editor/haunter-editor"), {
-	// Let the route advertise these chunks before hydration. HaunterEditor mounts its editable body on the client.
-	ssr: true,
-	loading: () => (
-		<div className="py-2">
-			<EditorBodySkeleton />
-		</div>
-	),
-});
 
 export function PageEditor({
 	pageId,
@@ -143,7 +133,7 @@ export function PageEditor({
 					/>
 				</div>
 			</div>
-			<HaunterEditor
+			<LazyPageBody
 				measurement={measurement}
 				key={`${currentUser?.id ?? "anonymous"}:${pageId}`}
 				pageId={pageId}

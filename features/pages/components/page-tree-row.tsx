@@ -11,7 +11,7 @@ import {
 	StarIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { WorkspaceLink as Link } from "@/client/workspace-navigation";
+import { PageLink } from "./page-link";
 import { Button } from "@/components/ui/button";
 import {
 	Drawer,
@@ -81,7 +81,6 @@ type PageTreeRowProps = {
 	onCreate: () => void;
 	onIcon: () => void;
 	onTrash: () => void;
-	onPrefetch: () => void;
 	className?: string;
 };
 
@@ -106,7 +105,6 @@ export function PageTreeRow({
 	onCreate,
 	onIcon,
 	onTrash,
-	onPrefetch,
 	className,
 }: PageTreeRowProps) {
 	const { isMobile, setOpenMobile } = useSidebar();
@@ -186,13 +184,11 @@ export function PageTreeRow({
 			) : (
 				<SidebarMenuButton
 					render={
-						<Link
+						<PageLink
 							ref={renameFocus.returnTargetRef}
 							href={`/w/${workspaceId}/p/${page.id}`}
+							current={active}
 							prefetch={false}
-							onFocus={() => onPrefetch()}
-							onPointerDown={() => onPrefetch()}
-							onPointerEnter={() => onPrefetch()}
 							// On mobile, tapping a page navigates and closes the
 							// sidebar sheet so the page is visible immediately.
 							onClick={() => {

@@ -1,12 +1,24 @@
 import type { PageMeta } from "@/features/pages/schemas";
+import { loadPageBody } from "../components/lazy-page-body";
 
-export function preloadHaunterEditor() {
-	// Prioritize document setup before the bulk editor download competes with
-	// the create response and route/title chunks on slow connections. This only
-	// loads code; opening a session still requires a confirmed page and auth.
-	return import("@/features/documents/client/session").then(
-		() => import("@/features/pages/components/editor/haunter-editor"),
-	);
+/** Load code on intent. The confirmed page still owns the collaboration session. */
+export function warmPageEditor() {
+	void Promise.all([
+		import("@/features/documents/client/session"),
+		loadPageBody(),
+	]).catch(() => undefined);
+}
+
+/** Start document setup before the editor competes with the create request. */
+export function warmNewPage() {
+	const sessionCode = import("@/features/documents/client/session");
+	// On touch the title and keyboard need the route chunks first. Let the
+	// destination request its editor body while the session connects.
+	if (window.matchMedia("(hover: none)").matches) {
+		void sessionCode.catch(() => undefined);
+		return;
+	}
+	void sessionCode.then(loadPageBody).catch(() => undefined);
 }
 
 /** Connect a confirmed new page while its Next route is still loading. */
