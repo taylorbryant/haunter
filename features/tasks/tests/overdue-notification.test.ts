@@ -4,7 +4,11 @@ import {
 	type NotificationPreferencesPort,
 } from "@beignet/core/notifications";
 import type { AppContext } from "@/app-context";
-import type { StoredPushSubscription } from "@/features/notifications/ports";
+import type {
+	PushClaim,
+	PushOutcome,
+	StoredPushSubscription,
+} from "@/features/notifications/ports";
 import { TaskOverdueNotification } from "@/features/tasks/notifications/overdue";
 import { notificationPreferences } from "@/server/notification-preferences";
 
@@ -115,15 +119,17 @@ describe("task overdue push channel", () => {
 					async listPushSubscriptions() {
 						return [subscription];
 					},
-					async claimPush() {
-						return true;
+					async claimPush(ids: string[]) {
+						return { ids, token: "test-claim" };
 					},
 					async countUnread() {
 						return 1;
 					},
 					async deletePushSubscription() {},
-					async markPushDelivered(ids: string[]) {
-						delivered.push(ids);
+					async finishPush(claim: PushClaim, outcome: PushOutcome) {
+						expect(claim.token).toBe("test-claim");
+						expect(outcome.state).toBe("delivered");
+						delivered.push(claim.ids);
 					},
 				},
 				webPush: {
@@ -167,15 +173,18 @@ describe("task overdue push channel", () => {
 					async listPushSubscriptions() {
 						return [subscription];
 					},
-					async claimPush() {
-						return true;
+					async claimPush(ids: string[]) {
+						return { ids, token: "test-claim" };
 					},
 					async countUnread() {
 						return 1;
 					},
 					async deletePushSubscription() {},
-					async markPushFailed(ids: string[], retryAt: string | null) {
-						failed.push({ ids, retryAt });
+					async finishPush(claim: PushClaim, outcome: PushOutcome) {
+						expect(claim.token).toBe("test-claim");
+						if (outcome.state !== "failed")
+							throw new Error("Expected a failed push");
+						failed.push({ ids: claim.ids, retryAt: outcome.nextAttemptAt });
 					},
 				},
 				webPush: {

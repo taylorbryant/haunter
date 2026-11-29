@@ -64,6 +64,13 @@ export type StoredPushSubscription = PushSubscriptionInput & {
 	updatedAt: string;
 };
 
+export type PushClaim = { ids: string[]; token: string };
+
+export type PushOutcome =
+	| { state: "delivered"; deliveredAt: string }
+	| { state: "skipped" }
+	| { state: "failed"; nextAttemptAt: string | null };
+
 export interface NotificationRepository {
 	listByUser(
 		userId: string,
@@ -122,10 +129,14 @@ export interface NotificationRepository {
 		limit: number,
 	): Promise<PendingPushNotification[]>;
 	listValidReminderPush(ids: string[]): Promise<string[]>;
-	claimPush(ids: string[], leaseUntil: string): Promise<boolean>;
-	markPushDelivered(ids: string[], deliveredAt: string): Promise<void>;
-	markPushSkipped(ids: string[]): Promise<void>;
-	markPushFailed(ids: string[], nextAttemptAt: string | null): Promise<void>;
+	claimPush(
+		ids: string[],
+		leaseUntil: string,
+		attempt: number,
+	): Promise<PushClaim | null>;
+	/** Skip before dispatch only while this attempt is still eligible to be claimed. */
+	markPushSkipped(ids: string[], attempt: number): Promise<void>;
+	finishPush(claim: PushClaim, outcome: PushOutcome): Promise<void>;
 	listPushSubscriptions(userId: string): Promise<StoredPushSubscription[]>;
 	findPushSubscription(
 		userId: string,

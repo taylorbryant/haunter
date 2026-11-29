@@ -935,6 +935,7 @@ export const notifications = sqliteTable(
 		pushAttempts: integer("push_attempts").notNull().default(0),
 		pushNextAttemptAt: text("push_next_attempt_at"),
 		pushLeaseUntil: text("push_lease_until"),
+		pushClaimToken: text("push_claim_token"),
 		pushDeliveredAt: text("push_delivered_at"),
 	},
 	(table) => ({

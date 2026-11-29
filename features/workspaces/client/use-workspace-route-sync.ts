@@ -1,12 +1,41 @@
 "use client";
 
-import { useDraftSafeRouter as useRouter } from "@/client/use-draft-safe-router";
-import { useEffect, useRef, useState } from "react";
-import { useProtectedRequestsEnabled } from "@/components/session-recovery-provider";
+import {
+	useEffectEvent,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useSyncExternalStore,
+} from "react";
 import { authClient } from "@/client/auth-client";
-import { getBrowserSessionRecovery } from "@/client/session-recovery";
 import { authErrorMessage, reportUserError } from "@/client/error-feedback";
+import { getBrowserSessionRecovery } from "@/client/session-recovery";
+import { useDraftSafeRouter as useRouter } from "@/client/use-draft-safe-router";
 import { useAppSession } from "@/components/app-session-provider";
+import { useProtectedRequestsEnabled } from "@/components/session-recovery-provider";
+
+type RouteAttempt = { userId: string; workspaceId: string; retryCount: number };
+
+type Activation = { target: RouteAttempt } & (
+	| { phase: "writing" | "awaitingSession" }
+	| { phase: "failed"; message: string }
+);
+
+// setActive writes the session and its cookie. Order route writes across layout
+// remounts, and keep cached session values gated until the latest write agrees.
+let writes = Promise.resolve();
+let activation: Activation | null = null;
+const listeners = new Set<() => void>();
+function publish(next: Activation | null) {
+	activation = next;
+	for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void) {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}
+const getActivation = () => activation;
+const serverActivation = () => null;
 
 export function useWorkspaceRouteSync(
 	workspaceId: string | null,
@@ -14,93 +43,84 @@ export function useWorkspaceRouteSync(
 ) {
 	const router = useRouter();
 	const requestsEnabled = useProtectedRequestsEnabled();
-	const activeId = useAppSession()?.activeWorkspaceId ?? null;
-	const [pendingWorkspaceId, setPendingWorkspaceId] = useState<string | null>(
-		null,
+	const session = useAppSession();
+	const userId = session?.user?.id;
+	const activeId = session?.activeWorkspaceId ?? null;
+	const snapshot = useSyncExternalStore(
+		subscribe,
+		getActivation,
+		serverActivation,
 	);
-	const [failure, setFailure] = useState<{
-		workspaceId: string;
-		message: string;
-	} | null>(null);
-	const inFlight = useRef<string | null>(null);
-	const synced = workspaceId !== null && activeId === workspaceId;
+	const current = snapshot?.target.userId === userId ? snapshot : null;
+	const synced =
+		workspaceId !== null &&
+		workspaceId === activeId &&
+		(!current ||
+			(current.target.workspaceId === workspaceId &&
+				current.phase === "awaitingSession"));
+	const [retryCount, retry] = useReducer((count: number) => count + 1, 0);
+	const syncActive = options.syncActive === true;
+	const target = useMemo(
+		() =>
+			requestsEnabled && syncActive && workspaceId && userId
+				? { workspaceId, userId, retryCount }
+				: null,
+		[requestsEnabled, syncActive, workspaceId, userId, retryCount],
+	);
+	const refresh = useEffectEvent(() => router.refresh());
 
-	useEffect(() => {
-		if (!requestsEnabled) setPendingWorkspaceId(null);
-	}, [requestsEnabled]);
-
-	useEffect(() => {
-		if (pendingWorkspaceId !== null && activeId === pendingWorkspaceId) {
-			setPendingWorkspaceId(null);
-		}
-	}, [activeId, pendingWorkspaceId]);
-
-	useEffect(() => {
-		if (
-			!requestsEnabled ||
-			options.syncActive !== true ||
-			workspaceId === null ||
-			activeId === workspaceId ||
-			pendingWorkspaceId === workspaceId ||
-			inFlight.current === workspaceId ||
-			failure?.workspaceId === workspaceId
-		) {
+	useLayoutEffect(() => {
+		if (!target) return;
+		if (synced) {
+			if (
+				activation?.target.userId === target.userId &&
+				activation.target.workspaceId === target.workspaceId &&
+				activation.phase === "awaitingSession"
+			)
+				publish(null);
 			return;
 		}
-
-		setPendingWorkspaceId(workspaceId);
-		inFlight.current = workspaceId;
-		const recovery = getBrowserSessionRecovery();
-		const epoch = recovery?.epoch;
-		void (async () => {
+		let retired = false;
+		const queuedEpoch = getBrowserSessionRecovery()?.epoch;
+		const activate = async () => {
+			const recovery = getBrowserSessionRecovery();
+			const epoch = queuedEpoch ?? recovery?.epoch;
+			const isCurrent = () =>
+				!retired &&
+				(!recovery ||
+					(recovery.epoch === epoch && !recovery.getSnapshot().blocked));
+			if (!isCurrent()) return;
+			publish({ target, phase: "writing" });
 			try {
 				const result = await authClient.organization.setActive({
-					organizationId: workspaceId,
+					organizationId: target.workspaceId,
 				});
 				if (result.error) throw result.error;
-				if (
-					recovery &&
-					(recovery.epoch !== epoch || recovery.getSnapshot().blocked)
-				)
-					return;
-				router.refresh();
+				if (!isCurrent()) return;
+				publish({ target, phase: "awaitingSession" });
+				refresh();
 			} catch (error) {
-				setPendingWorkspaceId(null);
-				if (
-					recovery &&
-					(recovery.epoch !== epoch || recovery.getSnapshot().blocked)
-				)
-					return;
-				reportUserError(
-					authErrorMessage(error, "The workspace could not be activated."),
+				if (!isCurrent()) return;
+				const message = authErrorMessage(
+					error,
+					"The workspace could not be opened.",
 				);
-				setFailure({
-					workspaceId,
-					message: authErrorMessage(
-						error,
-						"The workspace could not be opened.",
-					),
-				});
-			} finally {
-				if (inFlight.current === workspaceId) inFlight.current = null;
+				publish({ target, phase: "failed", message });
+				reportUserError(message);
 			}
-		})();
-	}, [
-		requestsEnabled,
-		options.syncActive,
-		activeId,
-		pendingWorkspaceId,
-		failure,
-		workspaceId,
-		router,
-	]);
+		};
+		writes = writes.then(activate, activate);
+		return () => {
+			retired = true;
+		};
+	}, [target, synced]);
 
 	return {
 		synced,
-		error: failure?.workspaceId === workspaceId ? failure.message : null,
-		retry: () => {
-			setFailure(null);
-			setPendingWorkspaceId(null);
-		},
+		error:
+			current && current.target === target && current.phase === "failed"
+				? current.message
+				: null,
+		retry,
 	};
 }
