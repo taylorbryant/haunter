@@ -16,6 +16,6 @@ the [changelog](https://www.haunter.app/changelog) for release notes.
 | Agent context and feedback | [Live context](mcp-live-context.md), [canvas activity](mcp-canvas-activity.md) |
 | Embedded editor | [MCP App integration](mcp-app.md) |
 | UI maintenance | [Keyboard focus](keyboard-focus.md), [editor benchmarks](editor-benchmarks.md) |
-| Performance | [Audit](performance-audit.md), [workspace and document scale](performance-at-scale.md), [shell startup](shell-startup-performance.md), [page creation](page-creation-performance.md), [editor body startup](editor-body-startup-performance.md), [interactions](interaction-performance.md) |
+| Performance | [Audit](performance-audit.md), [steady-state audit](performance-audit-2026-11-29.md), [workspace and document scale](performance-at-scale.md), [shell startup](shell-startup-performance.md), [page creation](page-creation-performance.md), [editor body startup](editor-body-startup-performance.md), [interactions](interaction-performance.md) |
 | Dependency patches | [Editor patches and upgrade checks](../patches/README.md) |
 | Writing product documentation | [Guide authoring](../content/guides/README.md), [changelog authoring](../content/changelog/README.md) |
