@@ -75,7 +75,7 @@
 		"@blocknote/shadcn": "0.57.0",
 		"@hocuspocus/provider": "4.9.0",
 		"@hocuspocus/server": "4.9.0",
-		"@hookform/resolvers": "7.0.9",
+		"@hookform/resolvers": "7.0.10",
 		"@libsql/client": "0.18.0",
 		"@modelcontextprotocol/ext-apps": "1.7.5",
 		"@modelcontextprotocol/server": "2.4.0",
