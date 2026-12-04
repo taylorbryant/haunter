@@ -131,7 +131,6 @@
 		var(--muted-foreground) 68%,
 		transparent
 	);
-	--tl-color-text-shadow: var(--background);
 	--tl-color-primary: var(--primary);
 	--tl-color-success: var(--chart-3);
 	--tl-color-info: var(--chart-4);

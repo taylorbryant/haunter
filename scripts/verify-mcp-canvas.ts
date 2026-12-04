@@ -149,8 +149,17 @@ try {
 	await web.getByText("Edited through MCP", { exact: true }).first().waitFor();
 	const webCanvas = web.locator(".tl-canvas");
 	await webCanvas.click({ position: { x: 270, y: 350 } });
+	await web.keyboard.press("ControlOrMeta+k");
+	const workspaceSearch = web.getByRole("dialog", {
+		name: "Search",
+		exact: true,
+	});
+	await workspaceSearch.waitFor();
+	await web.keyboard.press("Escape");
+	await workspaceSearch.waitFor({ state: "hidden" });
+	await webCanvas.click({ position: { x: 460, y: 350 } });
 	await web.keyboard.press("t");
-	await webCanvas.click({ position: { x: 270, y: 350 } });
+	await webCanvas.click({ position: { x: 460, y: 350 } });
 	await web.keyboard.type("Web canvas sync");
 	await web.keyboard.press("Escape");
 	await embedded

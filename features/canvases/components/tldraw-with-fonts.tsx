@@ -5,6 +5,7 @@ import {
 	useCallback,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -31,11 +32,17 @@ type Props = ComponentProps<typeof Tldraw> & {
 };
 
 export function TldrawWithFonts({
+	components,
 	getDocumentSnapshot,
 	layoutKey,
 	onMount,
 	...props
 }: Props) {
+	// Reserve Cmd/Ctrl+K for Haunter's workspace search while a canvas has focus.
+	const canvasComponents = useMemo(
+		() => ({ ...components, CommandPalette: null }),
+		[components],
+	);
 	// The gate is only for the editor's first measurement pass. Later snapshot
 	// updates come from this mounted editor; reacting to them here would
 	// temporarily unmount tldraw in the middle of an autosave.
@@ -123,5 +130,12 @@ export function TldrawWithFonts({
 		);
 	}
 
-	return <Tldraw autoFocus={false} {...props} onMount={handleMount} />;
+	return (
+		<Tldraw
+			autoFocus={false}
+			{...props}
+			components={canvasComponents}
+			onMount={handleMount}
+		/>
+	);
 }
