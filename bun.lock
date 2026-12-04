@@ -6,22 +6,22 @@
       "name": "haunter",
       "dependencies": {
         "@base-ui/react": "1.9.0",
-        "@beignet/agent-auth-better-auth": "0.0.66",
-        "@beignet/core": "0.0.66",
-        "@beignet/devtools": "0.0.66",
-        "@beignet/mcp": "0.0.66",
-        "@beignet/next": "0.0.66",
-        "@beignet/provider-auth-better-auth": "0.0.66",
-        "@beignet/provider-broadcast-redis": "0.0.66",
-        "@beignet/provider-db-drizzle": "0.0.66",
-        "@beignet/provider-logger-pino": "0.0.66",
-        "@beignet/provider-mail-resend": "0.0.66",
-        "@beignet/provider-push-web": "0.0.66",
-        "@beignet/provider-rate-limit-upstash": "0.0.66",
-        "@beignet/provider-storage-local": "0.0.66",
-        "@beignet/provider-storage-vercel-blob": "0.0.66",
-        "@beignet/react-hook-form": "0.0.66",
-        "@beignet/react-query": "0.0.66",
+        "@beignet/agent-auth-better-auth": "0.0.67",
+        "@beignet/core": "0.0.67",
+        "@beignet/devtools": "0.0.67",
+        "@beignet/mcp": "0.0.67",
+        "@beignet/next": "0.0.67",
+        "@beignet/provider-auth-better-auth": "0.0.67",
+        "@beignet/provider-broadcast-redis": "0.0.67",
+        "@beignet/provider-db-drizzle": "0.0.67",
+        "@beignet/provider-logger-pino": "0.0.67",
+        "@beignet/provider-mail-resend": "0.0.67",
+        "@beignet/provider-push-web": "0.0.67",
+        "@beignet/provider-rate-limit-upstash": "0.0.67",
+        "@beignet/provider-storage-local": "0.0.67",
+        "@beignet/provider-storage-vercel-blob": "0.0.67",
+        "@beignet/react-hook-form": "0.0.67",
+        "@beignet/react-query": "0.0.67",
         "@better-auth/agent-auth": "0.6.2",
         "@better-auth/core": "1.7.29",
         "@better-auth/mcp": "1.7.29",
@@ -84,8 +84,8 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "@beignet/cli": "0.0.66",
-        "@beignet/web": "0.0.66",
+        "@beignet/cli": "0.0.67",
+        "@beignet/web": "0.0.67",
         "@biomejs/biome": "2.6.10",
         "@happy-dom/global-registrator": "21.0.4",
         "@tailwindcss/postcss": "4.3.5",
@@ -191,41 +191,41 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
-    "@beignet/agent-auth-better-auth": ["@beignet/agent-auth-better-auth@0.0.66", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@better-auth/agent-auth": ">=0.6.2 <0.7.0", "better-auth": ">=1.7.16 <1.8.0", "zod": "^4.6.6" } }, "sha512-Q7Ry7Kg/gDp7uAT9607nzMkK4DlG1yy5LCD7f1W8+ABm5ijg014H2FtzQ/f6QmVB1S2RIG6JZysDoHd3cwlp0A=="],
+    "@beignet/agent-auth-better-auth": ["@beignet/agent-auth-better-auth@0.0.67", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@better-auth/agent-auth": ">=0.6.2 <0.7.0", "better-auth": ">=1.7.16 <1.8.0", "zod": "^4.6.6" } }, "sha512-+59p/OKDSW4FZQliBBnOca2HRP6CNp80lFQyJVfMMHzSLHevfOpsC14pwxy5uO996mRSw0T7ZjJwlvPvjqj1qQ=="],
 
-    "@beignet/cli": ["@beignet/cli@0.0.66", "", { "dependencies": { "@beignet/core": "^0.0.66", "@clack/prompts": "^1.5.1", "@modelcontextprotocol/server": "^2.3.0", "@stricli/core": "^1.2.7", "cron-parser": "^5.4.0", "diff": "^8.0.4", "get-tsconfig": "^4.14.3", "jiti": "^2.7.0", "semver": "^7.8.5", "typescript": "^5.3.0", "zod": "^4.6.6" }, "bin": { "beignet": "dist/index.js" } }, "sha512-dj7fGjiJIMQckYcTLXNygQfAuHMMU67dGsPe7+b5Je1C8HWV7HjD5lBHv8w8OtooobOdIluC3FKzP0pCfkrwow=="],
+    "@beignet/cli": ["@beignet/cli@0.0.67", "", { "dependencies": { "@beignet/core": "^0.0.67", "@clack/prompts": "^1.5.1", "@modelcontextprotocol/server": "^2.3.0", "@stricli/core": "^1.2.7", "cron-parser": "^5.4.0", "diff": "^8.0.4", "get-tsconfig": "^4.14.3", "jiti": "^2.7.0", "semver": "^7.8.5", "typescript": "^5.3.0", "zod": "^4.6.6" }, "bin": { "beignet": "dist/index.js" } }, "sha512-RGFpDVhADT71IkSk0WVF/njCEBHa6LTHdvaGcdshmMwKDb1ltjS4KNJenmf8BK7PDk5nmDF2xFWAUgSQH5jD9A=="],
 
-    "@beignet/core": ["@beignet/core@0.0.66", "", { "dependencies": { "@standard-schema/spec": "^1.0.0" }, "peerDependencies": { "zod": "^4.6.6" }, "optionalPeers": ["zod"] }, "sha512-U01vJBPGsEZu4mkq4kq4L92ORwirZyGsmN1HrUxzuxqyFLi0IUaV46M1C3SJn3Qxdg/LVHt0g6Ojanwi1kzvAw=="],
+    "@beignet/core": ["@beignet/core@0.0.67", "", { "dependencies": { "@standard-schema/spec": "^1.0.0" }, "peerDependencies": { "zod": "^4.6.6" }, "optionalPeers": ["zod"] }, "sha512-bYoriqa6QYIbT0cBkdED7Nk22tmr6a8eCqHIvNo2FpBp3gpiRkG1Gp54mc6wOCUEYLMBdNAJkXqQWIODkJk58g=="],
 
-    "@beignet/devtools": ["@beignet/devtools@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0" } }, "sha512-KWhojzTe+L8t7wDFbwMpRPzT6GuhHBfrs1D8p7lPDQ1qorzeUyFXjLhcIZoMywPaZDNOXUxQhxkMVENuSAYO3Q=="],
+    "@beignet/devtools": ["@beignet/devtools@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0" } }, "sha512-ELcxo3DEgH7z2e5lwyZNdsYPvDfQm2On8j5Kd1lJjhVeR9park3JNL+O8GOVvnuR6rSktv6mjOJCDBFm6GxiLw=="],
 
-    "@beignet/mcp": ["@beignet/mcp@0.0.66", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@modelcontextprotocol/server": ">=2.3.1 <3.0.0", "zod": "^4.6.6" } }, "sha512-n4IZ1ur8S8P61s4rxpY9i7A/IUIzyXEc0W2M0/7bB93+tv1Ric4vfGKO7kpUHkfnvC5fphVeLTqpofvXnxCnTw=="],
+    "@beignet/mcp": ["@beignet/mcp@0.0.67", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@modelcontextprotocol/server": ">=2.3.1 <3.0.0", "zod": "^4.6.6" } }, "sha512-dBiNtVWIihjpDaSjhpLgSrUkxri5upRxY3QKNYEliSwRllwPcp7RgdwMl/L0wUn8sEkH1KIWKtvIN9kSnxcN8w=="],
 
-    "@beignet/next": ["@beignet/next@0.0.66", "", { "dependencies": { "@beignet/web": "^0.0.66", "@standard-schema/spec": "^1.0.0" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "next": ">=15.5.29 <16 || >=16.4.5 <17" } }, "sha512-rbZd1DI6n0p8W4m8Hp8Ekywy8vrSLR/YL4gSe2R2xrcms0r8XJcDZcN76wadWoJtAa94rXJDga7wCpspxObPzA=="],
+    "@beignet/next": ["@beignet/next@0.0.67", "", { "dependencies": { "@beignet/web": "^0.0.67", "@standard-schema/spec": "^1.0.0" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "next": ">=15.5.29 <16 || >=16.4.5 <17" } }, "sha512-aL+y1u2X1jnsDXt5qScjAMJuyrPgRIGjzA22kblvMrg7Wre3clgi5tcMkFk16/yzAdX+4O+0VnTN6sz4zeY86A=="],
 
-    "@beignet/provider-auth-better-auth": ["@beignet/provider-auth-better-auth@0.0.66", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "better-auth": ">=1.7.16 <1.8.0" } }, "sha512-ZSU3KadA3UxVcW4M1usSJ5j8NxC0dda/fTeFgumKQpvCMJNlg0ElIZwa0UIBkYBIRuUHIm8cuYDNEY+JwYRUwg=="],
+    "@beignet/provider-auth-better-auth": ["@beignet/provider-auth-better-auth@0.0.67", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "better-auth": ">=1.7.16 <1.8.0" } }, "sha512-9SAQSiyP4CqnfRBEOE9ndsacA5LvUjWakQLzUDYLU0v/FKBzpJppxYvqEWLCmk6bktJePs3gVBZ+BKWcyeGiYw=="],
 
-    "@beignet/provider-broadcast-redis": ["@beignet/provider-broadcast-redis@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "ioredis": "^5.0.0 || ^6.0.0" } }, "sha512-yiYmqGkfnldhfzX5ruuzVVQcWDcMRzfjEANN1gZNbXZniQ08fskfuBoTfcM5uHfSLe38wXiLmjBRrf1TK9PVMA=="],
+    "@beignet/provider-broadcast-redis": ["@beignet/provider-broadcast-redis@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "ioredis": "^5.0.0 || ^6.0.0" } }, "sha512-yg1mDR+HBQTibxSpUENcRluXiFgzLO+AIXC0lU8UTZaGzFVEnUQxR9dgCKA3qH5XlmL/ez2INDIwv4KQekIWMg=="],
 
-    "@beignet/provider-db-drizzle": ["@beignet/provider-db-drizzle@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@libsql/client": "^0.14.0 || ^0.15.0 || ^0.17.0 || ^0.18.0", "drizzle-orm": "^0.45.2", "mysql2": ">=3.6.0", "pg": ">=8.11.0" }, "optionalPeers": ["@libsql/client", "mysql2", "pg"] }, "sha512-mJON198UVx7pXr0MzV9K3pXrr3D0j1+b4bA+mx7iDXy1QGYofMH6D5GugE2bBTQl6YBYUWg2CWS26W/Cjz3UNQ=="],
+    "@beignet/provider-db-drizzle": ["@beignet/provider-db-drizzle@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@libsql/client": "^0.14.0 || ^0.15.0 || ^0.17.0 || ^0.18.0", "drizzle-orm": "^0.45.2", "mysql2": ">=3.6.0", "pg": ">=8.11.0" }, "optionalPeers": ["@libsql/client", "mysql2", "pg"] }, "sha512-bahsqsuacn/cxg17xQD8n31Cza0OrQBxiCo6w8LfFqRk2KvM6lBY071VCy0XHh5TghW48OIVrbaPYO9xgNXsAA=="],
 
-    "@beignet/provider-logger-pino": ["@beignet/provider-logger-pino@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "pino": "^9.0.0 || ^10.0.0" } }, "sha512-5+GBiFvOPZYGND1ZDj6PyJQ3OhAwUEqVnYFDIloIt5TE+Te3G3uwf0+xMQJy21MG5ZpMF05VYvGKFSMOCf3G2w=="],
+    "@beignet/provider-logger-pino": ["@beignet/provider-logger-pino@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "pino": "^9.0.0 || ^10.0.0" } }, "sha512-cBXwYOQRqMSjAJIGL1LzA5kzDMaLcLDmHSAE/N6BpRIgySIU0Rj3wrrZM+KSzD0/dkGBUvlTFHhtfwBw7+gueA=="],
 
-    "@beignet/provider-mail-resend": ["@beignet/provider-mail-resend@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "resend": "^6.14.0" } }, "sha512-bRn/Dpw5tuQwdZkBf6fJwJMhWVUhG7SOOwuw1MocgTogyx3R3MNAhAZO+jTBf8WAm2GbGrbIu9/DTYfutMaosQ=="],
+    "@beignet/provider-mail-resend": ["@beignet/provider-mail-resend@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "resend": "^6.14.0" } }, "sha512-NXGIpm9+wsLhIAz4FQvfH+9+h4pzlk0ZNEk2wJRczNbp8tw1HbEdteOZSiNw3CcE5oOM8nmDXELovkpM/Rl1Dw=="],
 
-    "@beignet/provider-push-web": ["@beignet/provider-push-web@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "web-push": "^3.6.7 || ^4.0.0" } }, "sha512-1HjYapmzWUsw4j1FDJ/Brysm3OsF1VQ9/gCzCgdfaPRm+9Kk2Y+XPYxTJBvjzARP6aegpC7rRKP0VZnlleRVwA=="],
+    "@beignet/provider-push-web": ["@beignet/provider-push-web@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "web-push": "^3.6.7 || ^4.0.0" } }, "sha512-MJDJm75h6faNmzrnZuLjf0GqiEJ4zudyLUnmkXpxtWfYTPtrtcwVHdmZtKSfHt5afz+4QpxsOdij6MK/5a07Pw=="],
 
-    "@beignet/provider-rate-limit-upstash": ["@beignet/provider-rate-limit-upstash@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@upstash/ratelimit": "^2.0.0", "@upstash/redis": "^1.0.0" } }, "sha512-Eg/NDWaG/BiNv4I5yYDc9hmXnKYVww2WAqcsDils7g70++mMwHb1+WEL+j1K90oS50mfOVZCy1y8sYGT6hgWQA=="],
+    "@beignet/provider-rate-limit-upstash": ["@beignet/provider-rate-limit-upstash@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@upstash/ratelimit": "^2.0.0", "@upstash/redis": "^1.0.0" } }, "sha512-9npGYn91dyLpuF3/8gI2B8dekFAmO2BVWh/YJnoe0jNr1hYWLC7QAc1aeWCnQEFey9t49tEal5Hy72kl/SI4NQ=="],
 
-    "@beignet/provider-storage-local": ["@beignet/provider-storage-local@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0" } }, "sha512-aD+P69HafEGdhlf54ScbZayIlTOhtCPmu7cn5x0XrJRXYr1rpQeSXUrZKzDa2uhELu0/DaMpxCNX0MeDsC0SBg=="],
+    "@beignet/provider-storage-local": ["@beignet/provider-storage-local@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0" } }, "sha512-E8ZO8lrzZdGE5HVFCSf+fXuwDwlGYytQPqa1ZdM7+m9O7NwnNPc5i2PiDDQgz9eiDO0optk9BrxWPsHiYbvuRg=="],
 
-    "@beignet/provider-storage-vercel-blob": ["@beignet/provider-storage-vercel-blob@0.0.66", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@vercel/blob": "^2.8.0" } }, "sha512-2Uc7BuTYXiMjA3cSyv9PzPOQI1/y75Bb5DSldkRThUPV61bfTx7e2k7IZ3jQG6L4/8TC2rDPPIuFOY1ScBzxTQ=="],
+    "@beignet/provider-storage-vercel-blob": ["@beignet/provider-storage-vercel-blob@0.0.67", "", { "dependencies": { "zod": "^4.6.6" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@vercel/blob": "^2.8.0" } }, "sha512-evcBxKtG88IqnpajST1rsnq0qycAvmc3lwgTLkJ1K62dz0gn64rOxzu9SQ1XbeiDiWg5G5dwEhTf7edEvybzrg=="],
 
-    "@beignet/react-hook-form": ["@beignet/react-hook-form@0.0.66", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@hookform/resolvers": "^5.0.0 || ^6.0.0 || ^7.0.0", "react": "^18.0.0 || ^19.0.0", "react-hook-form": "^7.55.0" } }, "sha512-t/VWYUSAcGlpK4dia7lGt/5mz/ISehMKlEkmAzagswRW8BQ64FGMlMM/kGHfraIfXrEVlAF0LgXP44kEc2wA5A=="],
+    "@beignet/react-hook-form": ["@beignet/react-hook-form@0.0.67", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@hookform/resolvers": "^5.0.0 || ^6.0.0 || ^7.0.0", "react": "^18.0.0 || ^19.0.0", "react-hook-form": "^7.55.0" } }, "sha512-xX6AIVcQ5iry+cMXXtZI0JRyRDHwrw3Ep7MlzV0YRtned6GRUjiWYSThhd0V6H2jXkqvkuYZzabVPb2Wck2BPw=="],
 
-    "@beignet/react-query": ["@beignet/react-query@0.0.66", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@tanstack/react-query": "^5.102.0", "react": "^18.0.0 || ^19.0.0" } }, "sha512-VZdSsJuZd+IhOj2ynlffpezeTSgQ4ujvxld9SU2uZT1qmnvWXkHW4ZOcX8omD1+vb2Jpw7QBaX2AYMJu4AZpfA=="],
+    "@beignet/react-query": ["@beignet/react-query@0.0.67", "", { "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0", "@tanstack/react-query": "^5.102.0", "react": "^18.0.0 || ^19.0.0" } }, "sha512-JQPecD030+NL/3607IzB0xO3jA0x+0tvM/cTu1q+TArMxJLCIqg+LSvBZ4NxEkpR+VwGwazViEIXTIT2KKGHwA=="],
 
-    "@beignet/web": ["@beignet/web@0.0.66", "", { "dependencies": { "@standard-schema/spec": "^1.0.0" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0" } }, "sha512-uq7+61oD8G+4gOkNXn7yOjQb7LnNqYdvykEbwYhHFe9Yxo/1/BT0HPVHG0V/CFc85sxP40ga3klzo3lcaqkLHg=="],
+    "@beignet/web": ["@beignet/web@0.0.67", "", { "dependencies": { "@standard-schema/spec": "^1.0.0" }, "peerDependencies": { "@beignet/core": ">=0.0.3 <1.0.0" } }, "sha512-g/itRf9vvpx5olyfzvtyOL1kReeGeJZPwM9vMTCw0N8X1PiFMfkjViazvPZC3AlFGRKm/SJvWEomrG3LTQR2VA=="],
 
     "@better-auth/agent-auth": ["@better-auth/agent-auth@0.6.2", "", { "dependencies": { "@simplewebauthn/server": "^13.3.0", "better-call": "1.3.2", "jose": "^6.0.0", "zod": "^4.3.6" }, "peerDependencies": { "@better-auth/core": ">=1.4.0", "better-auth": ">=1.4.0" } }, "sha512-bXJ31rkZtCd27TuUfaAqNLbeZOMfJih5fO9HGq8mrU/23E9ljxScCkIPA3RJmUJ0SBGtaHA9GKVwIlFce0slvg=="],
 
