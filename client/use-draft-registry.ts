@@ -1,13 +1,21 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { draftRegistry } from "./draft-registry";
+import { type DraftRegistry, draftRegistry } from "./draft-registry";
 
-export function useDraftRegistry() {
-	useSyncExternalStore(
+type DraftView = Pick<DraftRegistry, "entries" | "hasVolatileChanges">;
+const serverView: DraftView = {
+	entries: () => [],
+	hasVolatileChanges: () => false,
+};
+
+export function useDraftRegistry(): DraftView {
+	const version = useSyncExternalStore(
 		draftRegistry.subscribe,
 		draftRegistry.getSnapshot,
-		() => 0,
+		() => null,
 	);
-	return draftRegistry;
+	// The editor can register a draft before the header's Suspense boundary
+	// hydrates. Keep its first render identical to the server, even at version 0.
+	return version === null ? serverView : draftRegistry;
 }
