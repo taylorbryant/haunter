@@ -1,5 +1,5 @@
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
-import { mcpResourceUrl, oauthIssuerUrl } from "@/lib/better-auth";
+import { mcpResourceUrl, oauthIssuerUrl } from "@/lib/mcp-configuration";
 import {
 	isAllowedMcpOrigin,
 	mcpClientIp,

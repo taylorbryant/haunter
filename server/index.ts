@@ -1,4 +1,8 @@
 import "@beignet/core/server-only";
+import type {
+	ProviderInstrumentationPort,
+	ProviderLifecycleInstrumentationEvent,
+} from "@beignet/core/providers";
 import {
 	createCsrfHooks,
 	createErrorReportingHooks,
@@ -11,10 +15,53 @@ import type { AppContext } from "@/app-context";
 import { sharedCanvasResponseHooks } from "@/features/shares/routes";
 import { closeDatabaseClient } from "@/infra/db/client";
 import { appPorts } from "@/infra/port-wiring";
-import { env } from "@/lib/env";
+import { env, isDevtoolsEnabled } from "@/lib/env";
 import { appContext } from "./context";
 import { embeddedEditorAuthHooks } from "./embedded-editor-auth";
 import { routes } from "./routes";
+
+type StartupTiming = Pick<
+	ProviderLifecycleInstrumentationEvent,
+	"providerName" | "action" | "durationMs" | "configMs"
+>;
+
+function roundMs(value: number | undefined) {
+	return value === undefined ? undefined : Math.round(value * 100) / 100;
+}
+
+// An explicit instrumentation port takes precedence over Devtools. Install
+// this collector only when Devtools is off and stop collecting after boot.
+function collectStartupTimings() {
+	let timings: StartupTiming[] | undefined = [];
+	const instrumentation: ProviderInstrumentationPort = {
+		isWatcherEnabled: (name) => name === "providers" && timings !== undefined,
+		record(event) {
+			if (event.type !== "provider" || event.action === "stop") return;
+			const { providerName, action, durationMs, configMs, failedAt } = event;
+			const timing = {
+				providerName,
+				action,
+				durationMs: roundMs(durationMs),
+				configMs: roundMs(configMs),
+			};
+			if (failedAt) {
+				// The logger may not have started. Omit errors and configuration.
+				console.error(
+					JSON.stringify({ msg: "server.startup.failed", ...timing, failedAt }),
+				);
+			}
+			timings?.push(timing);
+		},
+	};
+	return {
+		instrumentation,
+		finish() {
+			const result = timings;
+			timings = undefined;
+			return result;
+		},
+	};
+}
 
 /**
  * Lazily construct the server the first time a route handles a request.
@@ -23,11 +70,17 @@ import { routes } from "./routes";
  * memoizes, so every route shares one server instance at runtime.
  */
 export const getServer = createNextServerLoader(async () => {
+	const logStartup = process.env.VERCEL_ENV === "production";
+	const startup =
+		logStartup && !isDevtoolsEnabled ? collectStartupTimings() : undefined;
 	const started = performance.now();
 	const { providers } = await import("./providers");
 	const imported = performance.now();
 	const server = await createNextServer({
-		ports: appPorts,
+		ports: startup
+			? { ...appPorts, instrumentation: startup.instrumentation }
+			: appPorts,
+		instrumentation: { providerLifecycle: true },
 		providers,
 		hooks: [
 			createSecurityHeadersHooks<AppContext>(),
@@ -67,10 +120,11 @@ export const getServer = createNextServerLoader(async () => {
 		},
 	});
 	// One event per server instance. This excludes static imports and platform startup.
-	if (process.env.VERCEL_ENV === "production") {
+	if (logStartup) {
 		server.ports.logger.info("server.startup", {
 			providerImportMs: Math.round(imported - started),
 			serverSetupMs: Math.round(performance.now() - imported),
+			providerTimings: startup?.finish(),
 		});
 	}
 	let stopPromise: Promise<void> | undefined;

@@ -11,7 +11,7 @@ mock.module("@better-auth/mcp", () => ({
 		return Response.json(await request.json());
 	},
 }));
-mock.module("@/lib/better-auth", () => ({
+mock.module("@/lib/mcp-configuration", () => ({
 	mcpResourceUrl: "https://haunter.test/mcp",
 	oauthIssuerUrl: "https://haunter.test/api/auth",
 }));

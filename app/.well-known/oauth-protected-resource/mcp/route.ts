@@ -1,5 +1,5 @@
 import { generateProtectedResourceMetadata } from "mcp-handler";
-import { mcpResourceUrl, oauthIssuerUrl } from "@/lib/better-auth";
+import { mcpResourceUrl, oauthIssuerUrl } from "@/lib/mcp-configuration";
 import { REMOTE_MCP_SCOPES } from "@/server/remote-mcp";
 
 export function GET() {

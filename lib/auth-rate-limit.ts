@@ -1,4 +1,3 @@
-import { Redis } from "@upstash/redis";
 import type { BetterAuthOptions } from "better-auth";
 import { env } from "@/lib/env";
 
@@ -28,10 +27,11 @@ end
 return {count, redis.call('TTL', KEYS[1])}
 `;
 
-export function createAuthRateLimitStorage(): AuthRateLimitStorage | null {
+export async function createAuthRateLimitStorage(): Promise<AuthRateLimitStorage | null> {
 	if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) {
 		return null;
 	}
+	const { Redis } = await import("@upstash/redis");
 	const redis = new Redis({
 		url: env.UPSTASH_REDIS_REST_URL,
 		token: env.UPSTASH_REDIS_REST_TOKEN,

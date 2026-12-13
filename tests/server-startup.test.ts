@@ -1,0 +1,56 @@
+import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
+
+test("auth, Devtools and server recover after database migration and log startup once", async () => {
+	// Isolate the real server singletons and production environment from other tests.
+	const child = Bun.spawn(
+		[
+			process.execPath,
+			"--no-env-file",
+			fileURLToPath(new URL("./fixtures/server-startup.ts", import.meta.url)),
+		],
+		{
+			env: {
+				NODE_ENV: "production",
+				VERCEL_ENV: "production",
+				SQLITE_DB_URL: "file::memory:",
+				NEXT_PUBLIC_COLLABORATION_URL: "ws://localhost:1234",
+				BETTER_AUTH_SECRET: "server-startup-test-secret-for-isolated-process",
+				RESEND_API_KEY: "re_test",
+				RESEND_FROM: "Haunter <onboarding@resend.dev>",
+			},
+			stdout: "pipe",
+			stderr: "pipe",
+		},
+	);
+	const [exitCode, stdout, stderr] = await Promise.all([
+		child.exited,
+		new Response(child.stdout).text(),
+		new Response(child.stderr).text(),
+	]);
+	expect(exitCode, stderr).toBe(0);
+	const entries = (log: string, message: string) =>
+		log
+			.split("\n")
+			.filter((line) => line.startsWith("{"))
+			.map((line) => JSON.parse(line))
+			.filter((entry) => entry.msg === message);
+	const starts = entries(stdout, "server.startup");
+	expect(starts).toHaveLength(1);
+	expect(starts[0].providerTimings).toContainEqual(
+		expect.objectContaining({
+			providerName: "app-database",
+			action: "start",
+			durationMs: expect.any(Number),
+		}),
+	);
+	expect(entries(stderr, "server.startup.failed")).toEqual([
+		{
+			msg: "server.startup.failed",
+			providerName: "app-database",
+			action: "start",
+			failedAt: "start",
+			durationMs: expect.any(Number),
+		},
+	]);
+});

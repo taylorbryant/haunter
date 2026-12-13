@@ -128,9 +128,15 @@ received three authenticated requests after Next reported ready. All returned
 | Page read via API catch-all | 406 ms | 3 ms | 130 ms | 11 ms |
 | Workspace broadcast | 417 ms | 11 ms | 126 ms | 11 ms |
 
-The memoized server loader now logs `server.startup` once per successful
-initialization in production. Compare `providerImportMs` and `serverSetupMs`
-with the same request's TTFB in Vercel runtime logs. Static imports, platform
-startup, authentication and handler work sit outside those timers. Local
-timings cannot apportion the production delay. Measure that split before
-changing provider loading or hosting configuration.
+On Vercel production the loader logs `server.startup` once per successful
+initialization. Compare `providerImportMs` and `serverSetupMs` with the same
+request's TTFB. Static imports, platform startup and handler work sit outside
+those timers. Better Auth initializes on first use, so include the first
+session lookup when comparing the cost of a signed-in request.
+
+With Devtools off, `providerTimings` breaks down setup and start by provider.
+Each setup duration already includes its `configMs`. The `app-database` start
+includes any readiness work still pending after auth and the server share a
+database client. A failed provider emits `server.startup.failed` with its name,
+phase and timing. The next request can retry initialization. With Devtools on,
+look for lifecycle events in the providers watcher instead.

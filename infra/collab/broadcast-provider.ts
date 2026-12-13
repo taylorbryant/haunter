@@ -1,11 +1,9 @@
 import "@beignet/core/server-only";
 import type { BroadcastPort } from "@beignet/core/broadcasting/server";
 import { createProvider } from "@beignet/core/providers";
-import { createRedisBroadcast } from "@beignet/provider-broadcast-redis";
-import { Redis } from "@upstash/redis";
+import { createRedisLiveContext } from "@/infra/live-context/redis-live-context";
 import { env } from "@/lib/env";
 import { createWorkspaceEventStreamLeases } from "./workspace-stream-leases";
-import { createRedisLiveContext } from "@/infra/live-context/redis-live-context";
 
 const unconfiguredBroadcast: BroadcastPort = {
 	async publish() {},
@@ -16,24 +14,19 @@ const unconfiguredBroadcast: BroadcastPort = {
 
 export const workspaceBroadcastProvider = createProvider()({
 	name: "workspace-broadcasts",
-	setup({ ports }) {
+	async setup({ ports }) {
 		const broadcast = env.REDIS_BROADCAST_URL
-			? createRedisBroadcast({
+			? (
+					await import("@beignet/provider-broadcast-redis")
+				).createRedisBroadcast({
 					url: env.REDIS_BROADCAST_URL,
 					prefix: env.REDIS_BROADCAST_PREFIX,
 					instrumentation: ports,
 				})
 			: null;
-		const leaseRedis =
-			broadcast && env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN
-				? new Redis({
-						url: env.UPSTASH_REDIS_REST_URL,
-						token: env.UPSTASH_REDIS_REST_TOKEN,
-					})
-				: null;
-		const contextRedis =
+		const redis =
 			env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN
-				? new Redis({
+				? new (await import("@upstash/redis")).Redis({
 						url: env.UPSTASH_REDIS_REST_URL,
 						token: env.UPSTASH_REDIS_REST_TOKEN,
 					})
@@ -41,12 +34,12 @@ export const workspaceBroadcastProvider = createProvider()({
 		return {
 			ports: {
 				liveContext: createRedisLiveContext({
-					redis: contextRedis,
+					redis,
 					prefix: env.UPSTASH_WORKSPACE_EVENT_PREFIX,
 				}),
 				broadcast: broadcast ?? unconfiguredBroadcast,
 				workspaceEventStreamLeases: createWorkspaceEventStreamLeases({
-					redis: leaseRedis,
+					redis: broadcast ? redis : null,
 					prefix: env.UPSTASH_WORKSPACE_EVENT_PREFIX,
 				}),
 			},
