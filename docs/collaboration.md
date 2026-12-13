@@ -52,6 +52,24 @@ image includes Chromium; local workers need
 snapshot outside the room's edit queue, allow one browser at a time, and do not
 change canvas history. See [preview inputs and limits](mcp-canvas-editing.md#preview-a-drawing).
 
+### Existing page images
+
+Deploy the collaboration worker with the new image attributes before the web
+app so saves retain `imageWidth` and `imageHeight`. New uploads include both
+dimensions. To measure older private images, use the app's database and
+storage environment and select one workspace. Start with a dry run.
+
+```sh
+bun scripts/backfill-image-dimensions.ts --workspace <workspace-id>
+bun scripts/backfill-image-dimensions.ts --workspace <workspace-id> --apply
+```
+
+Both commands read originals. Only `--apply` saves changes. Each affected
+page gets one new revision and an updated timestamp. Block IDs, edit history,
+image URLs and chosen display widths stay intact. The script skips unreadable
+files, external URLs and trashed pages. Rerun after concurrent edits to pick
+up skipped conflicts. Pages with complete dimensions are left alone.
+
 ### Agent presence in page headers
 
 With [workspace live updates](deployment.md#optional-services) enabled

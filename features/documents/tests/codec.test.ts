@@ -33,6 +33,8 @@ describe("collaborative document encoding", () => {
 					name: "Chart",
 					caption: "Results",
 					previewWidth: 320,
+					imageWidth: 1600,
+					imageHeight: 900,
 				},
 				children: [],
 			},

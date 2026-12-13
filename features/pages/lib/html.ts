@@ -1,9 +1,10 @@
 import { COLORS_DARK_MODE_DEFAULT, COLORS_DEFAULT } from "@blocknote/core";
+import type { BlockJson } from "@/features/content/schemas";
 import {
 	CODE_BLOCK_LANGUAGES,
 	normalizeCodeBlockLanguage,
 } from "@/features/pages/lib/code-block-language";
-import type { BlockJson } from "@/features/content/schemas";
+import { imageDimensions } from "../image-previews";
 import { renderMermaid } from "./mermaid";
 
 type InlineNode = {
@@ -343,7 +344,13 @@ function renderMedia(block: BlockJson, context: RenderContext) {
 		return `<figure${mediaAlignmentAttribute(block.props)}${style}><video controls preload="metadata" src="${escapeHtml(url)}"${numberAttribute(block.props.previewWidth, "width")}></video>${captionHtml}</figure>`;
 	}
 
-	return `<figure${mediaAlignmentAttribute(block.props)}${style}><img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" loading="lazy"${numberAttribute(block.props.previewWidth, "width")}>${captionHtml}</figure>`;
+	const size = imageDimensions(block.props);
+	const width = block.props.previewWidth ?? size?.imageWidth;
+	const height =
+		size && typeof width === "number"
+			? (width * size.imageHeight) / size.imageWidth
+			: undefined;
+	return `<figure${mediaAlignmentAttribute(block.props)}${style}><img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" loading="lazy"${numberAttribute(width, "width")}${numberAttribute(height, "height")}>${captionHtml}</figure>`;
 }
 
 async function renderCodeBlock(block: BlockJson, context: RenderContext) {

@@ -191,7 +191,13 @@ describe("pageToHtmlDocument", () => {
 				{
 					id: "image",
 					type: "image",
-					props: { url: "/api/files/image.png", name: "Chart" },
+					props: {
+						url: "/api/files/image.png",
+						name: "Chart",
+						imageWidth: 1200,
+						imageHeight: 900,
+						previewWidth: 400,
+					},
 					children: [],
 				},
 			],
@@ -209,6 +215,7 @@ describe("pageToHtmlDocument", () => {
 		expect(html).toContain("--muted-foreground:#bfbfbf");
 		expect(html).toContain('src="data:image/png;base64,AAAA"');
 		expect(html).toContain('alt="Chart"');
+		expect(html).toContain('width="400" height="300"');
 	});
 
 	it("honors linked media previews and visual-media alignment", async () => {
