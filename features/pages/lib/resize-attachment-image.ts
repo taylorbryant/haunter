@@ -1,5 +1,5 @@
 import "@beignet/core/server-only";
-import type { StorageObjectBody } from "@beignet/core/ports";
+import type { StorageObject, StorageObjectBody } from "@beignet/core/ports";
 import { MAX_ATTACHMENT_BYTES } from "../attachments";
 import type { ImagePreviewWidth } from "../image-previews";
 import { readAttachmentBytes } from "./read-attachment-bytes";
@@ -16,19 +16,27 @@ export type PreviewPhase =
 	| "previewResizeStartAtMs"
 	| "previewEndAtMs";
 
+export type ImageBody =
+	| { body: BodyInit; size: number; retry?: boolean; resized?: false }
+	| { body: Buffer<ArrayBuffer>; size: number; resized: true; retry?: never };
+
+export function canResizeImage({ contentType, size }: StorageObject) {
+	return (
+		size <= MAX_ATTACHMENT_BYTES &&
+		(contentType === "image/jpeg" ||
+			contentType === "image/png" ||
+			contentType === "image/webp")
+	);
+}
+
 export async function attachmentImageBody(
 	object: StorageObjectBody,
 	width: ImagePreviewWidth | undefined,
 	mark?: (phase: PreviewPhase) => void,
-): Promise<{ body: BodyInit; size: number; retry?: boolean } | null> {
+): Promise<ImageBody | null> {
 	const original = () => ({ body: object.stream(), size: object.size });
 	const type = object.contentType;
-	if (
-		!width ||
-		object.size > MAX_ATTACHMENT_BYTES ||
-		(type !== "image/jpeg" && type !== "image/png" && type !== "image/webp")
-	)
-		return original();
+	if (!width || !canResizeImage(object)) return original();
 
 	// Under sustained load, stream the original and allow a later request to retry.
 	if (waiting.length >= 12) return { ...original(), retry: true };
@@ -74,7 +82,7 @@ export async function attachmentImageBody(
 				.timeout({ seconds: 5 })
 				.toBuffer();
 			return resized.byteLength < bytes.byteLength
-				? { body: resized, size: resized.byteLength }
+				? { body: resized, size: resized.byteLength, resized: true }
 				: fallback;
 		} catch {
 			// Ordinary image reads still work when a decoder cannot produce a preview.

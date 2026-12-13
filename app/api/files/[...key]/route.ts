@@ -2,7 +2,8 @@ import "@/server/startup-origin";
 import { parseImagePreviewWidth } from "@/features/pages/image-previews";
 import { readAttachmentResponse } from "@/features/pages/lib/attachment-response";
 import { getServer } from "@/server";
-import { firstRequestMarker, timeFirstRequest } from "@/server/first-request";
+import { timeFirstRequest } from "@/server/first-request";
+import { observeImagePreview } from "@/server/preview-metrics";
 
 /** Cookie and embedded sessions both pass through request context and auth hooks. */
 async function readFile(
@@ -39,12 +40,17 @@ async function readFile(
 						}),
 					},
 				});
-			return readAttachmentResponse(
-				ctx,
-				key,
-				req.headers.get("if-none-match"),
-				parseImagePreviewWidth(new URL(req.url).searchParams.get("width")),
-				firstRequestMarker(),
+			const width = parseImagePreviewWidth(
+				new URL(req.url).searchParams.get("width"),
+			);
+			return observeImagePreview(width, (mark) =>
+				readAttachmentResponse(
+					ctx,
+					key,
+					req.headers.get("if-none-match"),
+					width,
+					mark,
+				),
 			);
 		})(req);
 }
