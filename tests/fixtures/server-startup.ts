@@ -8,8 +8,21 @@ import { ensureDatabaseReady } from "@/infra/db/database-ready";
 import { register } from "@/instrumentation";
 import { getAuth } from "@/lib/better-auth";
 
+// Vercel's Bun runtime rejected the performance entry lookup after providers
+// had started. The loader must still return and memoize the ready server.
+Object.defineProperty(performance, "getEntriesByName", {
+	value() {
+		throw new TypeError(
+			"Can only call Performance.getEntriesByName on instances of Performance",
+		);
+	},
+});
 register();
 const api = await import("@/app/api/[[...path]]/route");
+const { runtimeClock } = await import("@/server/startup-origin");
+const registration = runtimeClock().nextRegisterAtMs;
+register();
+assert.equal(runtimeClock().nextRegisterAtMs, registration);
 const { GET: devtools } = await import("@/app/api/devtools/[[...path]]/route");
 const { getServer } = await import("@/server");
 
@@ -68,3 +81,12 @@ try {
 } finally {
 	await server.stop();
 }
+
+// Some hosts also reject the native timeOrigin getter. Keep relative timings.
+Object.defineProperty(performance, "timeOrigin", {
+	get() {
+		throw new TypeError("Invalid Performance receiver");
+	},
+});
+assert.equal(runtimeClock().timeOriginMs, undefined);
+assert.equal(runtimeClock().nextRegisterAtMs, registration);

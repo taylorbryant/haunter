@@ -1,4 +1,8 @@
-import { runtimeClock, shouldLogStartup } from "./startup-origin";
+import {
+	emitStartupTelemetry,
+	runtimeClock,
+	shouldLogStartup,
+} from "./startup-origin";
 import "@beignet/core/server-only";
 import type {
 	ProviderInstrumentationPort,
@@ -51,9 +55,15 @@ function collectStartupTimings() {
 			};
 			if (failedAt) {
 				// The logger may not have started. Omit errors and configuration.
-				console.error(
-					JSON.stringify({ msg: "server.startup.failed", ...timing, failedAt }),
-				);
+				emitStartupTelemetry(() => {
+					console.error(
+						JSON.stringify({
+							msg: "server.startup.failed",
+							...timing,
+							failedAt,
+						}),
+					);
+				});
 			}
 			timings?.push(timing);
 		},
@@ -133,17 +143,20 @@ export const getServer = createNextServerLoader(async () => {
 	// Offsets may straddle idle time in a prewarmed instance. Preserve the
 	// existing durations so dashboards can compare them across releases.
 	if (logStartup) {
-		server.ports.logger.info("server.startup", {
-			loaderAttempt,
-			timeline: {
-				...runtimeClock(),
-				serverModuleAtMs,
-				loaderStartAtMs: started,
-				serverReadyAtMs: ready,
-			},
-			providerImportMs: Math.round(imported - importing),
-			serverSetupMs: Math.round(ready - imported),
-			providerTimings: startup?.finish(),
+		const providerTimings = startup?.finish();
+		emitStartupTelemetry(() => {
+			server.ports.logger.info("server.startup", {
+				loaderAttempt,
+				timeline: {
+					...runtimeClock(),
+					serverModuleAtMs,
+					loaderStartAtMs: started,
+					serverReadyAtMs: ready,
+				},
+				providerImportMs: Math.round(imported - importing),
+				serverSetupMs: Math.round(ready - imported),
+				providerTimings,
+			});
 		});
 	}
 	let stopPromise: Promise<void> | undefined;

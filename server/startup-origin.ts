@@ -1,5 +1,6 @@
-// Keep this module dependency-free. Import it before the app graph so that
-// evaluation of static dependencies is visible, even before route entry.
+import { nextRegistrationTime } from "./next-registration";
+
+// Import this before the app graph, but never from Next's registration hook.
 export const firstImportAtMs = performance.now();
 
 export function shouldLogStartup() {
@@ -9,13 +10,28 @@ export function shouldLogStartup() {
 	);
 }
 
+// Keep both the event construction and the log write outside the failure path
+// of the server loader and the request it serves.
+export function emitStartupTelemetry(emit: () => void) {
+	try {
+		emit();
+	} catch {
+		// A broken clock or logger must not change the outcome of a request.
+	}
+}
+
 export function runtimeClock() {
+	// A wrapped Bun Performance object can reject native getters and methods.
+	// The monotonic offsets are still useful without an absolute origin.
+	let timeOriginMs: number | undefined;
+	try {
+		timeOriginMs = performance.timeOrigin;
+	} catch {
+		// Omit the origin when the host cannot supply it.
+	}
 	return {
-		timeOriginMs: performance.timeOrigin,
-		nextRegisterAtMs: performance.getEntriesByName(
-			"haunter:next-register",
-			"mark",
-		)[0]?.startTime,
+		timeOriginMs,
+		nextRegisterAtMs: nextRegistrationTime(),
 		firstImportAtMs,
 	};
 }
