@@ -1,7 +1,6 @@
 import "@beignet/core/server-only";
 import { requireActiveWorkspaceScope, requireUser } from "@/lib/auth";
 import { useCase } from "@/lib/use-case";
-import { searchCanvasLibraryItems } from "../lib/library";
 import {
 	SearchCanvasLibraryInputSchema,
 	SearchCanvasLibraryOutputSchema,
@@ -14,6 +13,7 @@ export const searchCanvasLibraryUseCase = useCase
 	.run(async ({ ctx, input }) => {
 		requireUser(ctx);
 		requireActiveWorkspaceScope(ctx, input.workspaceId);
+		const { searchCanvasLibraryItems } = await import("../lib/library");
 		const matches = searchCanvasLibraryItems(
 			input.query ?? "",
 			input.kind,

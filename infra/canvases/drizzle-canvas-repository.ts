@@ -1,8 +1,3 @@
-import {
-	CANVAS_SYNC_VERSION,
-	createCanvasRoom,
-	projectCanvasRoom,
-} from "@/features/canvases/lib/document";
 import { canvasSearchContent } from "@/features/canvases/lib/search-content";
 import "@beignet/core/server-only";
 import { tenantScopeId } from "@beignet/core/ports";
@@ -14,6 +9,8 @@ import * as schema from "@/infra/db/schema";
 import { assertPageInScope } from "@/infra/db/tenant-scope";
 
 type CanvasRow = typeof schema.canvases.$inferSelect;
+
+const CANVAS_SYNC_VERSION = 1;
 
 function assertSupportedRoom(room: { schemaVersion: number } | undefined) {
 	if (room && room.schemaVersion !== CANVAS_SYNC_VERSION)
@@ -255,6 +252,9 @@ export function createDrizzleCanvasRepository(
 				createdAt: now,
 				updatedAt: now,
 			};
+			const { createCanvasRoom, projectCanvasRoom } = await import(
+				"@/features/canvases/lib/document"
+			);
 			const room = createCanvasRoom({});
 			{
 				const projected = projectCanvasRoom(room);
@@ -297,19 +297,20 @@ export function createDrizzleCanvasRepository(
 			return toCanvas(row);
 		},
 		async initializeSnapshot(scope, id, snapshotJson) {
+			const { createCanvasRoom, projectCanvasRoom } = await import(
+				"@/features/canvases/lib/document"
+			);
 			const room = createCanvasRoom(JSON.parse(snapshotJson));
-			{
-				// Only used inside the transaction that creates a recovery canvas.
-				return await db.transaction(async (tx) => {
-					const repository = createDrizzleCanvasRepository(tx);
-					return repository.commitSyncRoom(scope, {
-						id,
-						roomJson: JSON.stringify(room),
-						snapshotJson: JSON.stringify(projectCanvasRoom(room)),
-						baseRevision: 0,
-					});
+			// Only used inside the transaction that creates a recovery canvas.
+			return await db.transaction(async (tx) => {
+				const repository = createDrizzleCanvasRepository(tx);
+				return repository.commitSyncRoom(scope, {
+					id,
+					roomJson: JSON.stringify(room),
+					snapshotJson: JSON.stringify(projectCanvasRoom(room)),
+					baseRevision: 0,
 				});
-			}
+			});
 		},
 		async delete(scope, id: string) {
 			await db
