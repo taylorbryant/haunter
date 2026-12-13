@@ -41,9 +41,10 @@ editors, public views and local `?editorPerformance=1` profiling.
   supplies LCP, INP and CLS when available. Separate soft navigations are
   excluded. Browsers without soft navigation support can include later
   interactions in the same document's INP.
-- For a direct page or canvas load, a bounded observer checks for a visible
-  editable BlockNote element or tldraw drawing surface and waits another
-  animation frame. It stops on navigation, success, hide or after 30 seconds.
+- For a direct page or canvas load, the observer starts before the Web Vitals
+  module downloads. It checks for a visible editable BlockNote element or
+  tldraw drawing surface and waits another animation frame. It stops on
+  navigation, success, hide or after 30 seconds.
   The block bucket reflects rendered blocks. Neither milestone checks a save.
 - When the document first becomes hidden the browser makes one best-effort same-origin
   request to `POST /api/performance/workspace` without a referrer. Authentication
