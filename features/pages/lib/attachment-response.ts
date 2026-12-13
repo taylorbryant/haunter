@@ -3,7 +3,10 @@ import type { AppContext } from "@/app-context";
 import { ATTACHMENT_CONTENT_TYPES, safeAttachmentName } from "../attachments";
 import type { ImagePreviewWidth } from "../image-previews";
 import { canReadAttachment } from "./attachment-access";
-import { attachmentImageBody } from "./resize-attachment-image";
+import {
+	attachmentImageBody,
+	type PreviewPhase,
+} from "./resize-attachment-image";
 
 function attachmentType(type?: string) {
 	return type && ATTACHMENT_CONTENT_TYPES.includes(type)
@@ -13,13 +16,26 @@ function attachmentType(type?: string) {
 
 const privateNoStore = { "cache-control": "private, no-store" };
 
+export type AttachmentPhase =
+	| "accessStartAtMs"
+	| "accessEndAtMs"
+	| "storageStatStartAtMs"
+	| "storageStatEndAtMs"
+	| "storageGetStartAtMs"
+	| "storageGetEndAtMs"
+	| PreviewPhase;
+
 export async function readAttachmentResponse(
 	ctx: AppContext,
 	key: string,
 	ifNoneMatch: string | null,
 	width?: ImagePreviewWidth,
+	mark?: (phase: AttachmentPhase) => void,
 ) {
-	if (!(await canReadAttachment(ctx, key)))
+	mark?.("accessStartAtMs");
+	const allowed = await canReadAttachment(ctx, key);
+	mark?.("accessEndAtMs");
+	if (!allowed)
 		return new Response(null, { status: 404, headers: privateNoStore });
 
 	// Every upload gets a new key, including extensionless agent uploads.
@@ -36,14 +52,18 @@ export async function readAttachmentResponse(
 			?.split(",")
 			.some((entry) => entry.trim().replace(/^W\//, "") === tag)
 	) {
+		mark?.("storageStatStartAtMs");
 		const metadata = await ctx.ports.storage.stat(key);
+		mark?.("storageStatEndAtMs");
 		if (!metadata)
 			return new Response(null, { status: 404, headers: privateNoStore });
 		if (attachmentType(metadata.contentType).startsWith("image/"))
 			return new Response(null, { status: 304, headers: imageHeaders });
 	}
 
+	mark?.("storageGetStartAtMs");
 	const object = await ctx.ports.storage.get(key);
+	mark?.("storageGetEndAtMs");
 	if (!object)
 		return new Response(null, { status: 404, headers: privateNoStore });
 	const mimeType = attachmentType(object.contentType);
@@ -51,7 +71,7 @@ export async function readAttachmentResponse(
 	const name = safeAttachmentName(
 		object.metadata?.filename ?? key.split("/").at(-1) ?? "attachment",
 	);
-	const content = await attachmentImageBody(object, width);
+	const content = await attachmentImageBody(object, width, mark);
 	if (!content)
 		return new Response(null, { status: 413, headers: privateNoStore });
 	const { body, size, retry } = content;

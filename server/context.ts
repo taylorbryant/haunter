@@ -6,11 +6,12 @@ import {
 	createUserActor,
 } from "@beignet/core/ports";
 import { defineServerContext } from "@beignet/core/server";
-import { appError } from "@/features/shared/errors";
 import type { TraceContext } from "@beignet/core/tracing";
 import type { AppContext, AppRuntimePorts } from "@/app-context";
+import { appError } from "@/features/shared/errors";
 import { resolveRequestTenant, resolveServiceTenant } from "@/lib/tenant";
 import { ACCESS_STATUS_APPROVED } from "@/ports/auth";
+import { firstRequestMarker } from "./first-request";
 
 export type AppServiceContextInput =
 	| {
@@ -31,6 +32,8 @@ export type AppServiceContextInput =
 export const appContext = defineServerContext<AppContext, AppRuntimePorts>()({
 	gate: (ports) => ports.gate,
 	request: async ({ req, ports, requestId, trace }) => {
+		const mark = firstRequestMarker();
+		mark?.("contextStartAtMs");
 		const credential = req.headers.get("authorization");
 		const embeddedCredential = credential?.match(
 			/^HaunterEmbed ([A-Za-z0-9_-]{43})$/i,
@@ -46,6 +49,7 @@ export const appContext = defineServerContext<AppContext, AppRuntimePorts>()({
 					session: { activeOrganizationId: embedded.workspaceId },
 				}
 			: await ports.auth.getSession(req);
+		mark?.("sessionResolvedAtMs");
 		const requestedTenant = resolveRequestTenant({ auth });
 		// The active organization is only a selector. A current Better Auth member
 		// row is the proof that lets request code receive tenant-scoped ports.
@@ -54,6 +58,7 @@ export const appContext = defineServerContext<AppContext, AppRuntimePorts>()({
 			(auth && requestedTenant
 				? await ports.members.findRole(requestedTenant.id, auth.user.id)
 				: null);
+		mark?.("membershipResolvedAtMs");
 		const tenant = role ? requestedTenant : undefined;
 
 		return {

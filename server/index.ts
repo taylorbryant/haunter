@@ -1,3 +1,4 @@
+import { runtimeClock, shouldLogStartup } from "./startup-origin";
 import "@beignet/core/server-only";
 import type {
 	ProviderInstrumentationPort,
@@ -18,7 +19,11 @@ import { appPorts } from "@/infra/port-wiring";
 import { env, isDevtoolsEnabled } from "@/lib/env";
 import { appContext } from "./context";
 import { embeddedEditorAuthHooks } from "./embedded-editor-auth";
+import { firstRequestMarker } from "./first-request";
 import { routes } from "./routes";
+
+const serverModuleAtMs = performance.now();
+let loaderAttempt = 0;
 
 type StartupTiming = Pick<
 	ProviderLifecycleInstrumentationEvent,
@@ -70,10 +75,14 @@ function collectStartupTimings() {
  * memoizes, so every route shares one server instance at runtime.
  */
 export const getServer = createNextServerLoader(async () => {
-	const logStartup = process.env.VERCEL_ENV === "production";
+	const started = performance.now();
+	const mark = firstRequestMarker();
+	mark?.("loaderStartAtMs", started);
+	loaderAttempt++;
+	const logStartup = shouldLogStartup();
 	const startup =
 		logStartup && !isDevtoolsEnabled ? collectStartupTimings() : undefined;
-	const started = performance.now();
+	const importing = performance.now();
 	const { providers } = await import("./providers");
 	const imported = performance.now();
 	const server = await createNextServer({
@@ -119,11 +128,21 @@ export const getServer = createNextServerLoader(async () => {
 			};
 		},
 	});
-	// One event per server instance. This excludes static imports and platform startup.
+	const ready = performance.now();
+	mark?.("serverReadyAtMs", ready);
+	// Offsets may straddle idle time in a prewarmed instance. Preserve the
+	// existing durations so dashboards can compare them across releases.
 	if (logStartup) {
 		server.ports.logger.info("server.startup", {
-			providerImportMs: Math.round(imported - started),
-			serverSetupMs: Math.round(performance.now() - imported),
+			loaderAttempt,
+			timeline: {
+				...runtimeClock(),
+				serverModuleAtMs,
+				loaderStartAtMs: started,
+				serverReadyAtMs: ready,
+			},
+			providerImportMs: Math.round(imported - importing),
+			serverSetupMs: Math.round(ready - imported),
 			providerTimings: startup?.finish(),
 		});
 	}

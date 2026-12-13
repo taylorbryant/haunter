@@ -129,10 +129,10 @@ received three authenticated requests after Next reported ready. All returned
 | Workspace broadcast | 417 ms | 11 ms | 126 ms | 11 ms |
 
 On Vercel production the loader logs `server.startup` once per successful
-initialization. Compare `providerImportMs` and `serverSetupMs` with the same
-request's TTFB. Static imports, platform startup and handler work sit outside
-those timers. Better Auth initializes on first use, so include the first
-session lookup when comparing the cost of a signed-in request.
+initialization. `loaderAttempt` counts failed attempts plus the successful
+one. Compare `providerImportMs` and `serverSetupMs` with the same request's
+TTFB. Static imports, platform startup and handler work sit outside those
+two durations.
 
 With Devtools off, `providerTimings` breaks down setup and start by provider.
 Each setup duration already includes its `configMs`. The `app-database` start
@@ -140,3 +140,53 @@ includes any readiness work still pending after auth and the server share a
 database client. A failed provider emits `server.startup.failed` with its name,
 phase and timing. The next request can retry initialization. With Devtools on,
 look for lifecycle events in the providers watcher instead.
+
+### Reading the first request
+
+The catch-all API, broadcasts, private files and readiness routes each emit
+one `server.first-request` event per loaded route module across HTTP methods.
+The first handler to enter owns that sample, including when several requests
+share a pending boot. The event reports the status or `threw: true`. It
+contains no application identifiers, URLs, headers or error text. Builds and
+previews skip both events. Use the existing Vercel request metadata on the
+log entries to correlate them. One process can serve several routes, so
+matching by time alone can pair the wrong requests.
+
+```sh
+vercel logs --environment production --since 1h --query server.first-request --json
+vercel logs --environment production --since 1h --query server.startup --json
+```
+
+In both events, `timeline.timeOriginMs` is the Unix timestamp of the runtime
+clock origin in milliseconds. The other timeline fields are offsets from that
+origin. Subtract offsets directly for durations. To compare a mark with
+Vercel's request timestamp, add the offset to `timeOriginMs` first. The
+platform and application clocks may differ slightly.
+
+| Interval | Interpretation |
+| --- | --- |
+| Request arrival to `nextRegisterAtMs` | Estimated time before the Next.js registration hook, when available. A negative value means registration preceded arrival. |
+| `nextRegisterAtMs` to `firstImportAtMs` | Time until the first shared import marker. Can include idle time and framework work. |
+| `firstImportAtMs` to `serverModuleAtMs` | Observed evaluation of the server dependency graph. Framework and chunk loading can begin before the marker. |
+| `routeModuleAtMs` to `handlerAtMs` | Gap between route wiring and first handler entry. A preloaded route may sit idle here. |
+| `loaderStartAtMs` to `serverReadyAtMs` | Boot on this attempt. Only the initiating request has these marks in its request event. |
+| `contextStartAtMs` to `sessionResolvedAtMs` | Resolve credentials. Better Auth records the module load between `authImportAtMs` and `authImportedAtMs`, then the wait for initialization through `authReadyAtMs`. |
+| `sessionResolvedAtMs` to `membershipResolvedAtMs` | Resolve the active tenant and check membership when required. |
+| `handlerAtMs` to `handlerEndAtMs` | Time to return a Response or throw. Streaming, network delivery and browser rendering fall outside this interval. |
+
+Use Vercel's start type to separate cold, prewarmed and hot invocations.
+A first handler call can run in a warm instance. Exclude work before request
+arrival when estimating user-visible cost. Leave missing stages unknown and
+separate retries from first attempts. For example, a readiness request may
+start the server before any session lookup. These clocks cannot isolate
+platform provisioning from runtime initialization before the first hook.
+
+For the first private file request, compare the start and end offsets for
+`access` (page permission), `storageStat` (metadata) and `storageGet` (opening
+the object). A 304 is a revalidation hit. A 200 returns a body. Originals
+stream after the handler returns, so these marks exclude the transfer.
+When making a preview, `previewReadStartAtMs` follows any wait for a resize
+slot and `previewReadEndAtMs` marks the end of the buffered read. From
+`previewDecodeStartAtMs` the server loads the image library and inspects
+metadata. Only a resize attempt records `previewResizeStartAtMs`. The
+`previewEndAtMs` mark also covers fallback to the original if decoding fails.

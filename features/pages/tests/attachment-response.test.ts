@@ -1,8 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
-import sharp from "sharp";
-import type { ImagePreviewWidth } from "../image-previews";
 import { createMemoryStorage } from "@beignet/core/ports";
+import sharp from "sharp";
 import { documentFixture } from "@/features/documents/tests/helpers";
+import type { ImagePreviewWidth } from "../image-previews";
 import { readAttachmentResponse } from "../lib/attachment-response";
 
 test("private images revalidate by immutable key without opening the body", async () => {
@@ -98,11 +98,28 @@ test("display-sized previews preserve originals, authorize every hit and scope v
 			contentType: "image/png",
 			visibility: "private",
 		});
-		const read = (width?: ImagePreviewWidth, tag: string | null = null) =>
-			readAttachmentResponse(f.ctx, key, tag, width);
+		const phases: string[] = [];
+		const read = (width?: ImagePreviewWidth, tag: string | null = null) => {
+			phases.length = 0;
+			return readAttachmentResponse(f.ctx, key, tag, width, (phase) =>
+				phases.push(phase),
+			);
+		};
+		const access = ["accessStartAtMs", "accessEndAtMs"];
+		const readPhases = [...access, "storageGetStartAtMs", "storageGetEndAtMs"];
 		const original = await read();
+		expect(phases).toEqual(readPhases);
+		expect(original.bodyUsed).toBe(false);
 		expect(Buffer.from(await original.arrayBuffer())).toEqual(bytes);
 		const preview = await read(160, original.headers.get("etag"));
+		expect(phases).toEqual([
+			...readPhases,
+			"previewReadStartAtMs",
+			"previewReadEndAtMs",
+			"previewDecodeStartAtMs",
+			"previewResizeStartAtMs",
+			"previewEndAtMs",
+		]);
 		expect(preview.status).toBe(200);
 		const scaled = Buffer.from(await preview.arrayBuffer());
 		expect(preview.headers.get("content-length")).toBe(String(scaled.length));
@@ -118,6 +135,11 @@ test("display-sized previews preserve originals, authorize every hit and scope v
 		expect(etag).not.toBe(original.headers.get("etag"));
 		const get = spyOn(store, "get");
 		expect((await read(160, etag)).status).toBe(304);
+		expect(phases).toEqual([
+			...access,
+			"storageStatStartAtMs",
+			"storageStatEndAtMs",
+		]);
 		expect(get).not.toHaveBeenCalled();
 		expect((await read(288, etag)).status).toBe(200);
 		expect(Buffer.from(await (await read(768)).arrayBuffer())).toEqual(bytes);
@@ -128,6 +150,7 @@ test("display-sized previews preserve originals, authorize every hit and scope v
 		);
 		const stat = spyOn(store, "stat");
 		expect((await read(160, etag)).status).toBe(404);
+		expect(phases).toEqual(access);
 		expect(stat).not.toHaveBeenCalled();
 		await f.ctx.ports.pages.setDeletedByIds(f.scope, [f.page.id], null);
 		await store.delete(key);

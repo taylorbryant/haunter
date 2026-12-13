@@ -9,9 +9,17 @@ const waiting: Array<() => void> = [];
 let active = 0;
 const MAX_ACTIVE = 3;
 
+export type PreviewPhase =
+	| "previewReadStartAtMs"
+	| "previewReadEndAtMs"
+	| "previewDecodeStartAtMs"
+	| "previewResizeStartAtMs"
+	| "previewEndAtMs";
+
 export async function attachmentImageBody(
 	object: StorageObjectBody,
 	width: ImagePreviewWidth | undefined,
+	mark?: (phase: PreviewPhase) => void,
 ): Promise<{ body: BodyInit; size: number; retry?: boolean } | null> {
 	const original = () => ({ body: object.stream(), size: object.size });
 	const type = object.contentType;
@@ -28,11 +36,13 @@ export async function attachmentImageBody(
 		await new Promise<void>((resolve) => waiting.push(resolve));
 	else active++;
 	try {
+		mark?.("previewReadStartAtMs");
 		const source = await readAttachmentBytes(
 			object,
 			MAX_ATTACHMENT_BYTES,
 			"reject",
 		);
+		mark?.("previewReadEndAtMs");
 		if (!source) return null;
 		const { bytes } = source;
 		const fallback = { body: bytes, size: bytes.byteLength };
@@ -47,6 +57,7 @@ export async function attachmentImageBody(
 				bytes.toString("ascii", 0, 4) === "RIFF" &&
 				bytes.toString("ascii", 8, 12) === "WEBP");
 		if (!raster) return fallback;
+		mark?.("previewDecodeStartAtMs");
 		try {
 			const { default: sharp } = await import("sharp");
 			const image = sharp(bytes, {
@@ -56,6 +67,7 @@ export async function attachmentImageBody(
 			const info = await image.metadata();
 			if ((info.pages ?? 1) > 1 || info.autoOrient.width <= width)
 				return fallback;
+			mark?.("previewResizeStartAtMs");
 			const resized = await image
 				.autoOrient()
 				.resize({ width, withoutEnlargement: true })
@@ -67,6 +79,8 @@ export async function attachmentImageBody(
 		} catch {
 			// Ordinary image reads still work when a decoder cannot produce a preview.
 			return { ...fallback, retry: true };
+		} finally {
+			mark?.("previewEndAtMs");
 		}
 	} finally {
 		const next = waiting.shift();

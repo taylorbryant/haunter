@@ -1,9 +1,11 @@
+import "@/server/startup-origin";
 import { parseImagePreviewWidth } from "@/features/pages/image-previews";
 import { readAttachmentResponse } from "@/features/pages/lib/attachment-response";
 import { getServer } from "@/server";
+import { firstRequestMarker, timeFirstRequest } from "@/server/first-request";
 
 /** Cookie and embedded sessions both pass through request context and auth hooks. */
-export async function GET(
+async function readFile(
 	req: Request,
 	{ params }: { params: Promise<{ key: string[] }> },
 ) {
@@ -42,6 +44,9 @@ export async function GET(
 				key,
 				req.headers.get("if-none-match"),
 				parseImagePreviewWidth(new URL(req.url).searchParams.get("width")),
+				firstRequestMarker(),
 			);
 		})(req);
 }
+
+export const GET = timeFirstRequest("files", readFile);
