@@ -1,9 +1,11 @@
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
-import { auth } from "@/lib/better-auth";
+import { getAuth } from "@/lib/better-auth";
 
-export const GET = oauthProviderAuthServerMetadata(auth, {
-	headers: {
-		"Access-Control-Allow-Origin": "*",
-		"Cache-Control": "public, max-age=300",
-	},
-});
+export async function GET(request: Request) {
+	return oauthProviderAuthServerMetadata(await getAuth(), {
+		headers: {
+			"Access-Control-Allow-Origin": "*",
+			"Cache-Control": "public, max-age=300",
+		},
+	})(request);
+}

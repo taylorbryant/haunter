@@ -1,30 +1,31 @@
+import { createInitializer } from "@beignet/core/providers";
 import type { Client } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { env } from "@/lib/env";
 
-let ready: Promise<void> | undefined;
-
-// A local file: database is auto-migrated in development; a remote libsql
-// (Turso) database is treated like production — migrated explicitly with
-// `beignet db migrate`, never on boot.
-const isLocalFile = env.SQLITE_DB_URL.startsWith("file:");
+const readiness = new WeakMap<Client, () => Promise<void>>();
 
 /**
  * Make sure the database is usable before the first query runs.
  *
- * Memoized per process. Next.js collects page data in parallel workers that
+ * Auth and the server share one attempt per client. After failure the next
+ * request retries. Next.js collects page data in parallel workers that
  * can all reach this at once, so on a local file database the busy timeout
  * makes concurrent SQLite access wait instead of failing with SQLITE_BUSY.
  * Remote libsql runs over HTTP with no file locking and rejects that PRAGMA,
  * so it is only applied locally.
  */
 export function ensureDatabaseReady(client: Client): Promise<void> {
-	ready ??= prepare(client);
-	return ready;
+	let ready = readiness.get(client);
+	if (!ready) {
+		ready = createInitializer(() => prepare(client));
+		readiness.set(client, ready);
+	}
+	return ready();
 }
 
 async function prepare(client: Client): Promise<void> {
+	const isLocalFile = client.protocol === "file";
 	if (isLocalFile) {
 		await client.execute("PRAGMA busy_timeout = 5000");
 		// Two processes share the file (the Next app and the collaboration

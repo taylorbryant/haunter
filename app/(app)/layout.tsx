@@ -7,17 +7,17 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { AppCommands } from "@/components/command-palette/app-commands";
 import { CommandRegistryProvider } from "@/components/command-palette/registry";
 import { DeviceTimeProvider } from "@/components/device-time-provider";
-import { WorkspaceHeader } from "@/components/workspace-header";
 import { HeaderCanvasActions } from "@/components/header-canvas-actions";
 import { HeaderPageActions } from "@/components/header-page-actions";
 import { HeaderPageAgents } from "@/components/header-page-agents";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { WorkspaceHeader } from "@/components/workspace-header";
 import { WaitlistDialogProvider } from "@/features/admin/components/waitlist-dialog";
 import { loadChangelogReleases } from "@/features/changelog/content";
 import { NotificationTimezoneInitializer } from "@/features/notifications/components/notification-timezone-initializer";
 import { WorkspacePerformance } from "@/features/performance/components/workspace-performance";
 import { hasAppAccess } from "@/lib/auth";
-import { auth } from "@/lib/better-auth";
+import { getAuth } from "@/lib/better-auth";
 import {
 	DEVICE_TIMEZONE_COOKIE_NAME,
 	deviceTimeAt,
@@ -57,6 +57,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 	const isAdmin = session.user.role === ADMIN_ROLE;
 	const activeWorkspaceId = ctx.tenant?.id ?? null;
 	const shellState = dehydrateWorkspaceShell(ctx, activeWorkspaceId);
+	const auth = await getAuth();
 	const workspaces = auth.api.listOrganizations({ headers: headerList }).then(
 		(organizations) =>
 			organizations.map(({ id, name, logo }) => ({

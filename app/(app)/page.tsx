@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/better-auth";
+import { getAuth } from "@/lib/better-auth";
 
 /**
  * Send the user to their active workspace Home in
@@ -14,6 +14,7 @@ import { auth } from "@/lib/better-auth";
  */
 export default async function HomePage() {
 	const headerList = await headers();
+	const auth = await getAuth();
 	const session = await auth.api.getSession({ headers: headerList });
 	// The (app) layout already redirects signed-out visitors to /sign-in.
 	const activeId = session?.session.activeOrganizationId ?? null;

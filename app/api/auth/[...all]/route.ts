@@ -1,6 +1,6 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import {
-	auth,
+	getAuth,
 	isDynamicOAuthClientRegistrationAtCapacity,
 	prepareDynamicOAuthClientRegistration,
 } from "@/lib/better-auth";
@@ -11,7 +11,9 @@ import {
 	withOAuthDcrAllocation,
 } from "@/lib/oauth-dcr-request";
 
-const handlers = toNextJsHandler(auth);
+const handlers = toNextJsHandler(async (request: Request) =>
+	(await getAuth()).handler(request),
+);
 
 export const GET = handlers.GET;
 

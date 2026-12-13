@@ -7,9 +7,6 @@ import { createBetterAuthProvider } from "@beignet/provider-auth-better-auth";
 import { createDrizzleSqliteProvider } from "@beignet/provider-db-drizzle/sqlite";
 import { createPinoLoggerProvider } from "@beignet/provider-logger-pino";
 import { createResendMailProvider } from "@beignet/provider-mail-resend";
-import { createUpstashRateLimitProvider } from "@beignet/provider-rate-limit-upstash";
-import { createLocalStorageProvider } from "@beignet/provider-storage-local";
-import { createVercelBlobStorageProvider } from "@beignet/provider-storage-vercel-blob";
 import { after } from "next/server";
 import { workspaceBroadcastProvider } from "@/infra/collab/broadcast-provider";
 import { databaseClient } from "@/infra/db/client";
@@ -18,7 +15,6 @@ import * as schema from "@/infra/db/schema";
 import { createWebPushPort } from "@/infra/notifications/web-push";
 import { memoryRateLimitProvider } from "@/infra/rate-limit/memory-rate-limit-provider";
 import { taskAssignmentDeliveryProvider } from "@/infra/tasks/task-assignment-delivery-provider";
-import { auth } from "@/lib/better-auth";
 import { env } from "@/lib/env";
 import type { AppPorts } from "@/ports";
 import type { AuthSessionMetadata, AuthUser } from "@/ports/auth";
@@ -71,7 +67,17 @@ const webPushProvider = createProvider({
 
 export const providers = [
 	createDevtoolsProvider(),
-	createBetterAuthProvider<AuthUser, AuthSessionMetadata>({ auth }),
+	createBetterAuthProvider<AuthUser, AuthSessionMetadata>({
+		auth: {
+			api: {
+				async getSession(input) {
+					// Service contexts can boot without loading Better Auth's plugins.
+					const { getAuth } = await import("@/lib/better-auth");
+					return (await getAuth()).api.getSession(input);
+				},
+			},
+		},
+	}),
 	createPinoLoggerProvider(),
 	bestEffortWorkProvider,
 	drizzleSqliteProvider,
@@ -88,12 +94,18 @@ export const providers = [
 	// Vercel Blob in deployed environments (local disk doesn't survive
 	// serverless); the local provider keeps dev working with zero setup.
 	env.BLOB_READ_WRITE_TOKEN
-		? createVercelBlobStorageProvider()
-		: createLocalStorageProvider(),
+		? (
+				await import("@beignet/provider-storage-vercel-blob")
+			).createVercelBlobStorageProvider()
+		: (
+				await import("@beignet/provider-storage-local")
+			).createLocalStorageProvider(),
 	createResendMailProvider(),
 	// Durable, shared rate limiting in deployed environments; the in-process
 	// limiter keeps dev and tests working without Upstash credentials.
 	env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN
-		? createUpstashRateLimitProvider()
+		? (
+				await import("@beignet/provider-rate-limit-upstash")
+			).createUpstashRateLimitProvider()
 		: memoryRateLimitProvider,
 ] as const;
