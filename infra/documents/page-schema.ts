@@ -1,12 +1,13 @@
 import {
 	BlockNoteSchema,
 	createBlockSpec,
-	createHeadingBlockSpec,
 	createCodeBlockSpec,
+	createHeadingBlockSpec,
 	createInlineContentSpec,
 	defaultBlockSpecs,
 	defaultInlineContentSpecs,
 } from "@blocknote/core";
+import { imageBlockConfig } from "@/features/pages/lib/image-block-config";
 import { AUTO_TASK_ASSIGNEE } from "@/features/tasks/lib/task-block-props";
 
 function renderBlock(content: "inline" | "none") {
@@ -91,6 +92,9 @@ const { checkListItem: _checkListItem, ...baseBlockSpecs } = defaultBlockSpecs;
 export const serverPageSchema = BlockNoteSchema.create({
 	blockSpecs: {
 		...baseBlockSpecs,
+		image: createBlockSpec(imageBlockConfig, {
+			render: () => renderBlock("none"),
+		})(),
 		heading: createHeadingBlockSpec({
 			levels: [1, 2, 3, 4],
 			allowToggleHeadings: false,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "playwright/test";
+import sharp from "sharp";
 import { parseImagePreviewWidth } from "../features/pages/image-previews";
 
 // Runs only against the disposable synthetic account from preview-mcp-editor.ts.
@@ -72,8 +73,13 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
 	assert.ok(!body.error && !body.result?.isError, JSON.stringify(body));
 	return body.result;
 }
-const png =
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==";
+const png = (
+	await sharp({
+		create: { width: 640, height: 360, channels: 3, background: "blue" },
+	})
+		.png()
+		.toBuffer()
+).toString("base64");
 try {
 	const created = await rpc("create_page", {
 		title: `Attachment proof ${Date.now()}`,
@@ -123,7 +129,7 @@ try {
 	await expect(image).toHaveAttribute("src", /^blob:/);
 	await expect
 		.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalWidth))
-		.toBe(1);
+		.toBeGreaterThan(0);
 	assert.ok(
 		files.some(
 			(file) =>
@@ -160,13 +166,11 @@ try {
 	await page.keyboard.press("Enter");
 	await page.keyboard.type("/file");
 	await workspace.getByRole("option", { name: /^File/ }).click();
-	await workspace
-		.locator('input[type="file"]')
-		.setInputFiles({
-			name: "picked.md",
-			mimeType: "text/markdown",
-			buffer: Buffer.from("# From the file picker"),
-		});
+	await workspace.locator('input[type="file"]').setInputFiles({
+		name: "picked.md",
+		mimeType: "text/markdown",
+		buffer: Buffer.from("# From the file picker"),
+	});
 	await expect
 		.poll(
 			async () =>
@@ -193,6 +197,11 @@ try {
 	);
 	const before = (await rpc("read_page", { format: "blocks" }))
 		.structuredContent;
+	const persistedImage = before.blocks.find(
+		(block: { id: string }) => block.id === imageInfo.blockId,
+	);
+	assert.equal(persistedImage.props.imageWidth, 640);
+	assert.equal(persistedImage.props.imageHeight, 360);
 	await rpc("edit_page_blocks", {
 		expectedRevision: before.revision,
 		operations: [
@@ -269,17 +278,66 @@ try {
 	// Regular cookie-authenticated web app opens the same bytes and persisted captions.
 	const web = await context.newPage();
 	await web.goto("http://127.0.0.1:8797/login");
-	await web.goto(fixture.webUrl);
-	await web.getByText("Lake notes.txt", { exact: true }).waitFor();
 	const webImage = web.locator(
 		'.bn-block-content[data-content-type="image"] img',
 	);
-	await expect
-		.poll(() =>
-			webImage.evaluate((img) => (img as HTMLImageElement).naturalWidth),
-		)
-		.toBe(1);
+	for (const width of [390, 1280]) {
+		await web.setViewportSize({ width, height: 1100 });
+		const gate = Promise.withResolvers<void>();
+		await web.route("**/api/files/**", async (route) => {
+			await gate.promise;
+			await route.continue();
+		});
+		const caption = web.getByText("Moonlight image", { exact: true });
+		const captionTop = () =>
+			caption.evaluate((node) => node.getBoundingClientRect().top);
+		let top: number;
+		try {
+			await web.goto(fixture.webUrl, { waitUntil: "domcontentloaded" });
+			await web.getByText("Lake notes.txt", { exact: true }).waitFor();
+			await webImage.waitFor();
+			await web.evaluate(() => document.fonts.ready.then(() => {}));
+			const box = await webImage.boundingBox();
+			assert.ok(box && box.width > 0 && box.width <= width);
+			assert.ok(Math.abs(box.height - (box.width * 360) / 640) < 1);
+			assert.ok(await webImage.evaluate((img) => img.style.background));
+			assert.equal(
+				await webImage.evaluate(
+					(img) => (img as HTMLImageElement).naturalWidth,
+				),
+				0,
+			);
+			top = await captionTop();
+		} finally {
+			gate.resolve();
+		}
+		await expect
+			.poll(() =>
+				webImage.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+			)
+			.toBeGreaterThan(0);
+		const shift = Math.abs((await captionTop()) - top);
+		assert.ok(shift < 1, `Caption shifted ${shift}px at ${width}px`);
+		assert.equal(await webImage.evaluate((img) => img.style.background), "");
+		console.log(`Image load at ${width}px: caption shift ${shift}px`);
+		await web.unroute("**/api/files/**");
+	}
 	await expect(webImage).toHaveAttribute("src", /^\/api\/files\//);
+	// Drag the right handle and confirm the chosen display width still wins.
+	await webImage.hover();
+	const handle = web
+		.locator(".bn-visual-media-wrapper .bn-resize-handle")
+		.last();
+	const grip = await handle.boundingBox();
+	assert.ok(grip);
+	const x = grip.x + grip.width / 2;
+	const y = grip.y + grip.height / 2;
+	await web.mouse.move(x, y);
+	await web.mouse.down();
+	await web.mouse.move(x - 160, y, { steps: 5 });
+	await web.mouse.up();
+	await expect(webImage).toHaveCSS("width", "480px");
+	await expect(webImage).toHaveCSS("height", "270px");
 	await web
 		.locator('.bn-editor[contenteditable="true"] img.bn-visual-media')
 		.click();

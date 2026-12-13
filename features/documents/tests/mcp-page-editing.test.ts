@@ -1646,7 +1646,12 @@ test("page image uploads create native image blocks and a post-commit hint failu
 		const image = after.blocks.at(-1)!;
 		expect(image).toMatchObject({
 			type: "image",
-			props: { name: "chart.png", previewWidth: 32 },
+			props: {
+				name: "chart.png",
+				previewWidth: 32,
+				imageWidth: 32,
+				imageHeight: 24,
+			},
 		});
 		const read = (await f.execute("read_page_attachment", {
 			blockId: image.id,

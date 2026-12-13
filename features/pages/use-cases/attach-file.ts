@@ -72,6 +72,9 @@ export const attachFileUseCase = useCase
 								...(file.width
 									? { previewWidth: Math.min(file.width, 800) }
 									: {}),
+								...(file.width && file.height
+									? { imageWidth: file.width, imageHeight: file.height }
+									: {}),
 							},
 							children: [],
 						},
