@@ -15,6 +15,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { WaitlistDialogProvider } from "@/features/admin/components/waitlist-dialog";
 import { loadChangelogReleases } from "@/features/changelog/content";
 import { NotificationTimezoneInitializer } from "@/features/notifications/components/notification-timezone-initializer";
+import { WorkspacePerformance } from "@/features/performance/components/workspace-performance";
 import { hasAppAccess } from "@/lib/auth";
 import { auth } from "@/lib/better-auth";
 import {
@@ -94,6 +95,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 				}}
 			>
 				<ActiveWorkspaceHintProvider value={activeWorkspaceId}>
+					<WorkspacePerformance />
 					<NotificationTimezoneInitializer />
 					<CommandRegistryProvider>
 						<SidebarProvider defaultOpen={defaultOpen}>

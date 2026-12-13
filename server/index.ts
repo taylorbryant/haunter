@@ -23,7 +23,9 @@ import { routes } from "./routes";
  * memoizes, so every route shares one server instance at runtime.
  */
 export const getServer = createNextServerLoader(async () => {
+	const started = performance.now();
 	const { providers } = await import("./providers");
+	const imported = performance.now();
 	const server = await createNextServer({
 		ports: appPorts,
 		providers,
@@ -64,6 +66,13 @@ export const getServer = createNextServerLoader(async () => {
 			};
 		},
 	});
+	// One event per server instance. This excludes static imports and platform startup.
+	if (process.env.VERCEL_ENV === "production") {
+		server.ports.logger.info("server.startup", {
+			providerImportMs: Math.round(imported - started),
+			serverSetupMs: Math.round(performance.now() - imported),
+		});
+	}
 	let stopPromise: Promise<void> | undefined;
 
 	return {
