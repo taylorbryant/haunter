@@ -12,6 +12,7 @@ test("auth, Devtools and server recover after database migration and log startup
 		{
 			env: {
 				NODE_ENV: "production",
+				NEXT_RUNTIME: "nodejs",
 				VERCEL_ENV: "production",
 				SQLITE_DB_URL: "file::memory:",
 				NEXT_PUBLIC_COLLABORATION_URL: "ws://localhost:1234",
@@ -37,6 +38,41 @@ test("auth, Devtools and server recover after database migration and log startup
 			.filter((entry) => entry.msg === message);
 	const starts = entries(stdout, "server.startup");
 	expect(starts).toHaveLength(1);
+	expect(starts[0].loaderAttempt).toBe(2);
+	const requests = entries(stdout, "server.first-request");
+	expect(requests).toHaveLength(1);
+	expect(requests[0]).toMatchObject({ route: "api", status: 401 });
+	expect(stdout).not.toContain("do-not-log");
+	const clock = requests[0].timeline;
+	const startup = starts[0].timeline;
+	expect(clock.timeOriginMs).toBeGreaterThan(0);
+	for (const field of [
+		"timeOriginMs",
+		"nextRegisterAtMs",
+		"firstImportAtMs",
+		"loaderStartAtMs",
+		"serverReadyAtMs",
+	]) {
+		expect(clock[field]).toBe(startup[field]);
+	}
+	const steps = [
+		clock.nextRegisterAtMs,
+		clock.firstImportAtMs,
+		startup.serverModuleAtMs,
+		clock.routeModuleAtMs,
+		clock.handlerAtMs,
+		clock.loaderStartAtMs,
+		clock.serverReadyAtMs,
+		clock.contextStartAtMs,
+		clock.authImportAtMs,
+		clock.authImportedAtMs,
+		clock.authReadyAtMs,
+		clock.sessionResolvedAtMs,
+		clock.membershipResolvedAtMs,
+		clock.handlerEndAtMs,
+	];
+	expect(steps.every(Number.isFinite)).toBe(true);
+	expect(steps).toEqual([...steps].sort((a, b) => a - b));
 	expect(starts[0].providerTimings).toContainEqual(
 		expect.objectContaining({
 			providerName: "app-database",

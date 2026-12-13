@@ -19,6 +19,7 @@ import { env } from "@/lib/env";
 import type { AppPorts } from "@/ports";
 import type { AuthSessionMetadata, AuthUser } from "@/ports/auth";
 import { notificationPreferences } from "@/server/notification-preferences";
+import { firstRequestMarker } from "./first-request";
 
 const drizzleSqliteProvider = createDrizzleSqliteProvider({
 	schema,
@@ -72,8 +73,13 @@ export const providers = [
 			api: {
 				async getSession(input) {
 					// Service contexts can boot without loading Better Auth's plugins.
+					const mark = firstRequestMarker();
+					mark?.("authImportAtMs");
 					const { getAuth } = await import("@/lib/better-auth");
-					return (await getAuth()).api.getSession(input);
+					mark?.("authImportedAtMs");
+					const auth = await getAuth();
+					mark?.("authReadyAtMs");
+					return auth.api.getSession(input);
 				},
 			},
 		},
