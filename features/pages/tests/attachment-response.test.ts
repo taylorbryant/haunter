@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { createMemoryStorage } from "@beignet/core/ports";
+import { createRecordingBestEffortWork } from "@beignet/core/testing";
 import sharp from "sharp";
 import { documentFixture } from "@/features/documents/tests/helpers";
 import type { ImagePreviewWidth } from "../image-previews";
@@ -113,12 +114,17 @@ test("display-sized previews preserve originals, authorize every hit and scope v
 		expect(Buffer.from(await original.arrayBuffer())).toEqual(bytes);
 		const preview = await read(160, original.headers.get("etag"));
 		expect(phases).toEqual([
-			...readPhases,
+			...access,
+			"previewLookupStartAtMs",
+			"previewLookupEndAtMs",
+			"storageGetStartAtMs",
+			"storageGetEndAtMs",
 			"previewReadStartAtMs",
 			"previewReadEndAtMs",
 			"previewDecodeStartAtMs",
 			"previewResizeStartAtMs",
 			"previewEndAtMs",
+			"previewGeneratedAtMs",
 		]);
 		expect(preview.status).toBe(200);
 		const scaled = Buffer.from(await preview.arrayBuffer());
@@ -155,6 +161,140 @@ test("display-sized previews preserve originals, authorize every hit and scope v
 		await f.ctx.ports.pages.setDeletedByIds(f.scope, [f.page.id], null);
 		await store.delete(key);
 		expect((await read(160, etag)).status).toBe(404);
+	} finally {
+		await f.database.close();
+	}
+});
+
+test("a private preview is reusable only through the authorized original at the requested width", async () => {
+	const f = await documentFixture();
+	try {
+		const store = createMemoryStorage();
+		const work = createRecordingBestEffortWork();
+		f.ctx.ports.storage = store;
+		f.ctx.ports.bestEffortWork = work.bestEffortWork;
+		const key = `pages/${f.workspaceId}/${f.page.id}/${crypto.randomUUID()}`;
+		const bytes = await sharp({
+			create: { width: 800, height: 400, channels: 3, background: "navy" },
+		})
+			.png()
+			.toBuffer();
+		await store.put(key, bytes, {
+			contentType: "image/png",
+			visibility: "private",
+			metadata: { filename: "private map.png" },
+		});
+		const put = spyOn(store, "put");
+		const first = await readAttachmentResponse(f.ctx, key, null, 160);
+		const scaled = Buffer.from(await first.arrayBuffer());
+		expect(scaled.length).toBeLessThan(bytes.length);
+		expect(put).not.toHaveBeenCalled();
+		expect(work.pending).toHaveLength(1);
+		await work.flush();
+		const cacheKey = put.mock.calls[0][0];
+		expect(cacheKey).not.toStartWith("pages/");
+		expect(await store.stat(cacheKey)).toMatchObject({
+			contentType: "image/png",
+			visibility: "private",
+			size: scaled.length,
+		});
+		// Blob GET reports whole seconds even when the source stat includes milliseconds.
+		const source = await store.stat(key);
+		const cached = await store.get(cacheKey);
+		if (!source || !cached) throw new Error("Missing stored image");
+		source.lastModified.setTime(1750);
+		cached.lastModified.setTime(1000);
+		spyOn(store, "stat").mockResolvedValueOnce(source);
+		const get = spyOn(store, "get").mockResolvedValueOnce(cached);
+		const phases: string[] = [];
+		const hit = await readAttachmentResponse(f.ctx, key, null, 160, (phase) =>
+			phases.push(phase),
+		);
+		expect(phases).toContain("previewHitAtMs");
+		expect(phases).not.toContain("previewDecodeStartAtMs");
+		expect(get.mock.calls).toEqual([[cacheKey]]);
+		expect(work.pending).toHaveLength(0);
+		expect(hit.bodyUsed).toBe(false);
+		expect(Buffer.from(await hit.arrayBuffer())).toEqual(scaled);
+		expect([...hit.headers]).toEqual([...first.headers]);
+		expect(hit.headers.get("content-disposition")).toContain(
+			"private%20map.png",
+		);
+		expect(
+			(await readAttachmentResponse(f.ctx, key, hit.headers.get("etag"), 160))
+				.status,
+		).toBe(304);
+		expect(get).toHaveBeenCalledTimes(1);
+		const wider = await readAttachmentResponse(f.ctx, key, null, 288);
+		expect((await sharp(await wider.arrayBuffer()).metadata()).width).toBe(288);
+		await work.flush();
+		expect(put.mock.calls[1][0]).not.toBe(cacheKey);
+		expect(
+			Buffer.from(
+				await (await readAttachmentResponse(f.ctx, key, null)).arrayBuffer(),
+			),
+		).toEqual(bytes);
+
+		get.mockClear();
+		expect((await readAttachmentResponse(f.ctx, cacheKey, null)).status).toBe(
+			404,
+		);
+		await f.ctx.ports.pages.setDeletedByIds(
+			f.scope,
+			[f.page.id],
+			new Date().toISOString(),
+		);
+		expect((await readAttachmentResponse(f.ctx, key, null, 160)).status).toBe(
+			404,
+		);
+		expect(get).not.toHaveBeenCalled();
+		await f.ctx.ports.pages.setDeletedByIds(f.scope, [f.page.id], null);
+		await store.delete(key);
+		const cachedObject = await store.get(cacheKey);
+		get.mockResolvedValueOnce(cachedObject);
+		const orphan = await readAttachmentResponse(f.ctx, key, null, 160);
+		expect(orphan.status).toBe(404);
+		expect(orphan.headers.get("cache-control")).toBe("private, no-store");
+		expect(cachedObject?.bodyUsed).toBe(true);
+	} finally {
+		await f.database.close();
+	}
+});
+
+test("optional preview storage failures do not prevent delivery or a later retry", async () => {
+	const f = await documentFixture();
+	try {
+		const store = createMemoryStorage();
+		const work = createRecordingBestEffortWork();
+		f.ctx.ports.storage = store;
+		f.ctx.ports.bestEffortWork = work.bestEffortWork;
+		const key = `pages/${f.workspaceId}/${f.page.id}/photo`;
+		const bytes = await sharp({
+			create: { width: 800, height: 400, channels: 3, background: "green" },
+		})
+			.jpeg()
+			.toBuffer();
+		await store.put(key, bytes, { contentType: "image/jpeg" });
+		const get = spyOn(store, "get").mockRejectedValueOnce(
+			new Error("lookup failed"),
+		);
+		const put = spyOn(store, "put").mockRejectedValueOnce(
+			new Error("write failed"),
+		);
+		const first = await readAttachmentResponse(f.ctx, key, null, 160);
+		expect(first.status).toBe(200);
+		const scaled = Buffer.from(await first.arrayBuffer());
+		expect(scaled.length).toBeLessThan(bytes.length);
+		await expect(work.flush()).rejects.toThrow("write failed");
+		const next = await readAttachmentResponse(f.ctx, key, null, 160);
+		expect(Buffer.from(await next.arrayBuffer())).toEqual(scaled);
+		await work.flush();
+		expect(put).toHaveBeenCalledTimes(2);
+		get.mockClear();
+		const hit = await readAttachmentResponse(f.ctx, key, null, 160);
+		expect(Buffer.from(await hit.arrayBuffer())).toEqual(scaled);
+		expect(get).toHaveBeenCalledTimes(1);
+		expect(work.pending).toHaveLength(0);
 	} finally {
 		await f.database.close();
 	}

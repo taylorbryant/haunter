@@ -185,6 +185,30 @@ For the first private file request, compare the start and end offsets for
 `access` (page permission), `storageStat` (metadata) and `storageGet` (opening
 the object). A 304 is a revalidation hit. A 200 returns a body. Originals
 stream after the handler returns, so these marks exclude the transfer.
+
+For a requested image width, `previewLookupStartAtMs` through
+`previewLookupEndAtMs` measures the private preview lookup. A
+`previewHitAtMs` mark means the page access check and original metadata
+check both passed and the stored preview was used. Matching browser
+validators skip the preview lookup entirely.
+
+On a miss, the first reader generates the requested width. If the resized
+image is smaller, Beignet schedules a private write after the response.
+Subsequent reads can reuse it across server instances. A failed write
+leaves the original intact and a later request can regenerate the preview.
+The `attachment-previews/` prefix contains only derived objects and can
+be cleared independently. The storage key and HTTP validator both use
+the immutable source key, width and preview version. Bump that version
+when changing the transformation.
+
+For a production deployment, count `attachment.preview` events across
+both cold and warm requests. Divide `hit` by `hit + generated` to measure
+reuse of resized bodies. Report `revalidated` (304) and `original` (fallback)
+separately. Group by width to compare variants. `durationMs` measures
+the attachment handler through response construction, excluding transfer
+and deferred storage writes. A `generated` event records a resize even if
+the deferred write later fails.
+
 When making a preview, `previewReadStartAtMs` follows any wait for a resize
 slot and `previewReadEndAtMs` marks the end of the buffered read. From
 `previewDecodeStartAtMs` the server loads the image library and inspects

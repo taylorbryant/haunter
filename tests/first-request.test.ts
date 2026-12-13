@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { firstRequestMarker, timeFirstRequest } from "@/server/first-request";
+import { observeImagePreview } from "@/server/preview-metrics";
 
 const original = {
 	VERCEL_ENV: process.env.VERCEL_ENV,
@@ -66,4 +67,54 @@ test("the first request keeps its error even if logging fails", async () => {
 	await expect(handle()).rejects.toBe(error);
 	expect(JSON.parse(log.mock.calls[0][0]).threw).toBe(true);
 	expect(log.mock.calls[0][0]).not.toContain(error.message);
+});
+
+test("preview metrics cover warm reads without exposing files or affecting delivery", async () => {
+	process.env.VERCEL_ENV = "production";
+	using log = spyOn(console, "info").mockImplementation(() => {});
+	const read = timeFirstRequest("files", (cached: boolean) =>
+		observeImagePreview(768, async (mark) => {
+			mark?.(cached ? "previewHitAtMs" : "previewGeneratedAtMs");
+			return new Response("private image");
+		}),
+	);
+	await read(false);
+	const hit = await read(true);
+	expect(hit.bodyUsed).toBe(false);
+	await observeImagePreview(
+		768,
+		async () => new Response(null, { status: 304 }),
+	);
+	await observeImagePreview(768, async () => new Response("original"));
+	await observeImagePreview(
+		768,
+		async () => new Response(null, { status: 404 }),
+	);
+	await observeImagePreview(undefined, async () => new Response("download"));
+	process.env.VERCEL_ENV = "preview";
+	await observeImagePreview(768, async () => new Response("private image"));
+	const events = log.mock.calls.map(([line]) => JSON.parse(line));
+	expect(
+		events.find((e) => e.msg === "server.first-request").timeline
+			.previewGeneratedAtMs,
+	).toBeNumber();
+	const previews = events.filter((e) => e.msg === "attachment.preview");
+	expect(previews.map((e) => e.outcome)).toEqual([
+		"generated",
+		"hit",
+		"revalidated",
+		"original",
+	]);
+	for (const event of previews)
+		expect(event).toEqual({
+			msg: "attachment.preview",
+			width: 768,
+			outcome: expect.any(String),
+			durationMs: expect.any(Number),
+		});
+	process.env.VERCEL_ENV = "production";
+	log.mockImplementation(() => {
+		throw new Error("log failure");
+	});
+	expect(await read(true)).toBeInstanceOf(Response);
 });
