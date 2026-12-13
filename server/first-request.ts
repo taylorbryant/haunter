@@ -1,6 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { AttachmentPhase } from "@/features/pages/lib/attachment-response";
-import { runtimeClock, shouldLogStartup } from "./startup-origin";
+import {
+	emitStartupTelemetry,
+	runtimeClock,
+	shouldLogStartup,
+} from "./startup-origin";
 
 type Phase =
 	| AttachmentPhase
@@ -41,8 +45,8 @@ async function observe(
 		status = response.status;
 		return response;
 	} finally {
-		const handlerEndAtMs = performance.now();
-		try {
+		emitStartupTelemetry(() => {
+			const handlerEndAtMs = performance.now();
 			console.info(
 				JSON.stringify({
 					msg: "server.first-request",
@@ -57,9 +61,7 @@ async function observe(
 					},
 				}),
 			);
-		} catch {
-			// Telemetry must preserve both successful responses and thrown errors.
-		}
+		});
 	}
 }
 

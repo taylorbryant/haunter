@@ -157,11 +157,11 @@ vercel logs --environment production --since 1h --query server.first-request --j
 vercel logs --environment production --since 1h --query server.startup --json
 ```
 
-In both events, `timeline.timeOriginMs` is the Unix timestamp of the runtime
-clock origin in milliseconds. The other timeline fields are offsets from that
-origin. Subtract offsets directly for durations. To compare a mark with
-Vercel's request timestamp, add the offset to `timeOriginMs` first. The
-platform and application clocks may differ slightly.
+The timeline fields are millisecond offsets from the runtime clock origin.
+Subtract offsets directly for durations. When the runtime provides
+`timeline.timeOriginMs`, add it to an offset to compare that mark with
+Vercel's request timestamp. Without this origin, use only relative durations.
+The platform and application clocks may differ slightly.
 
 | Interval | Interpretation |
 | --- | --- |
