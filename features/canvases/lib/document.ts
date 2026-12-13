@@ -1,11 +1,10 @@
+import type { RoomSnapshot } from "@tldraw/sync-core";
 import {
 	createTLSchema,
 	type TLRecord,
 	type TLStoreSnapshot,
 } from "@tldraw/tlschema";
-import type { RoomSnapshot } from "@tldraw/sync-core";
 export const canvasSchema = createTLSchema();
-export const CANVAS_SYNC_VERSION = 1;
 export function normalizeCanvasSnapshot(
 	snapshot: Record<string, unknown>,
 ): TLStoreSnapshot {

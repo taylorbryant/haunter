@@ -67,6 +67,15 @@ try {
 	assert.equal(hidden.status, 404);
 	assert.equal(await getServer(), server);
 	assert.equal(await getAuth(), await getAuth());
+	// Unrelated API requests must not construct either editor or load the
+	// canvas catalogue, even after providers and authentication initialize.
+	for (const path of [
+		"@/infra/documents/codec",
+		"@/features/canvases/lib/document",
+		"@/features/canvases/lib/library",
+	]) {
+		assert(!require.cache[require.resolve(path)], `Startup loaded ${path}`);
+	}
 	assert.equal(
 		await server.ports.auth.getSession(new Request("http://localhost:3000/")),
 		null,

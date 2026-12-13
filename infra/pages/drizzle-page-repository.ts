@@ -1,7 +1,4 @@
 import "@beignet/core/server-only";
-import * as Y from "yjs";
-import { seedPageBody, projectPageBody } from "@/infra/documents/codec";
-import { PageContentSchema } from "@/features/pages/schemas";
 import { tenantScopeId } from "@beignet/core/ports";
 import type { DrizzleSqliteDatabase } from "@beignet/provider-db-drizzle/sqlite";
 import {
@@ -15,6 +12,7 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
+import * as Y from "yjs";
 import { extractPageSearchText } from "@/features/pages/lib/extract-page-text";
 import type {
 	NewPage,
@@ -22,9 +20,10 @@ import type {
 	UpdatePageData,
 } from "@/features/pages/ports";
 import type { BlockJson, Page, PageMeta } from "@/features/pages/schemas";
+import { PageContentSchema } from "@/features/pages/schemas";
+import { appError } from "@/features/shared/errors";
 import * as schema from "@/infra/db/schema";
 import { assertPageInScope } from "@/infra/db/tenant-scope";
-import { appError } from "@/features/shared/errors";
 import { createDrizzleDocumentRepository } from "@/infra/documents/drizzle-document-repository";
 
 type PageRow = typeof schema.pages.$inferSelect;
@@ -229,6 +228,9 @@ export function createDrizzlePageRepository(
 			return row?.position ?? 0;
 		},
 		async create(scope, input: NewPage) {
+			const { seedPageBody, projectPageBody } = await import(
+				"@/infra/documents/codec"
+			);
 			const doc = seedPageBody(
 				PageContentSchema.parse(input.initialContent ?? []),
 			);
