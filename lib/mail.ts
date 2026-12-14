@@ -1,4 +1,5 @@
 import "@beignet/core/server-only";
+import { sanitizeError } from "@beignet/core/ports";
 import { env } from "./env";
 
 const isProduction = env.NODE_ENV === "production";
@@ -40,7 +41,9 @@ export async function sendLoginCode(
 		// In dev the code is in the log, so a delivery hiccup shouldn't
 		// block sign-in; in production the failure must surface.
 		if (isProduction) throw error;
-		ports.logger.warn("Failed to send sign-in email", { error });
+		ports.logger.warn("Failed to send sign-in email", {
+			error: sanitizeError(error),
+		});
 	}
 }
 
@@ -69,6 +72,8 @@ export async function sendWorkspaceInvite(params: {
 		});
 	} catch (error) {
 		if (isProduction) throw error;
-		ports.logger.warn("Failed to send invitation email", { error });
+		ports.logger.warn("Failed to send invitation email", {
+			error: sanitizeError(error),
+		});
 	}
 }

@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 
-test("auth, Devtools and server recover after database migration and log startup once", async () => {
+async function runFixture(name: "server-startup" | "auth-logging") {
 	// Isolate the real server singletons and production environment from other tests.
 	const child = Bun.spawn(
 		[
 			process.execPath,
 			"--no-env-file",
-			fileURLToPath(new URL("./fixtures/server-startup.ts", import.meta.url)),
+			fileURLToPath(new URL(`./fixtures/${name}.ts`, import.meta.url)),
 		],
 		{
 			env: {
@@ -30,12 +30,31 @@ test("auth, Devtools and server recover after database migration and log startup
 		new Response(child.stderr).text(),
 	]);
 	expect(exitCode, stderr).toBe(0);
-	const entries = (log: string, message: string) =>
-		log
-			.split("\n")
-			.filter((line) => line.startsWith("{"))
-			.map((line) => JSON.parse(line))
-			.filter((entry) => entry.msg === message);
+	return { stdout, stderr };
+}
+
+const entries = (log: string, message: string) =>
+	log
+		.split("\n")
+		.filter((line) => line.startsWith("{"))
+		.map((line) => JSON.parse(line))
+		.filter((entry) => entry.msg === message);
+
+test("signed session lookup failures log the connection code without SQL or credentials", async () => {
+	const { stdout, stderr } = await runFixture("auth-logging");
+	const failures = entries(stderr, "Better Auth INTERNAL_SERVER_ERROR");
+	const queries = failures.filter(
+		({ error }) => error.name === "DatabaseError",
+	);
+	expect(queries).toHaveLength(2);
+	for (const entry of queries) {
+		expect(entry.error.cause.cause.code).toBe("ECONNRESET");
+	}
+	expect(stdout + stderr).not.toMatch(/do-not-log|Failed query:|params:/);
+});
+
+test("auth, Devtools and server recover after database migration and log startup once", async () => {
+	const { stdout, stderr } = await runFixture("server-startup");
 	const starts = entries(stdout, "server.startup");
 	expect(starts).toHaveLength(1);
 	expect(starts[0].loaderAttempt).toBe(2);
