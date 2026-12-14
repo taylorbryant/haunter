@@ -1,5 +1,6 @@
 import "@beignet/core/server-only";
 import { createTenant, createTenantScope } from "@beignet/core/ports";
+import { scheduleInboxChanges } from "@/features/collab/server/inbox-events";
 import {
 	scheduleWorkspacePageEvent,
 	scheduleWorkspaceTaskEvent,
@@ -98,6 +99,7 @@ export const actOnTaskNotificationUseCase = useCase
 				actionAt,
 			);
 			if (!changed) throw appError("NotificationNotActionable");
+			scheduleInboxChanges(ctx.ports, [user.id]);
 			return {
 				action: "snooze",
 				notificationId: notification.id,

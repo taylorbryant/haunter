@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AppContext } from "@/app-context";
+import { scheduleInboxChanges } from "@/features/collab/server/inbox-events";
 import type { PendingPushNotification } from "@/features/notifications/ports";
 import { isTaskOverdueAt } from "@/features/tasks/lib/reminder-time";
 import { deliverTaskAssignmentNotifications } from "@/features/tasks/notifications/assigned";
@@ -33,10 +34,11 @@ function groupPending(items: PendingPushNotification[]) {
 }
 
 export async function processOverdueNotifications(ctx: AppContext, at: Date) {
-	const snoozesRearmed = await ctx.ports.notificationInbox.rearmDueSnoozes(
+	const rearmed = await ctx.ports.notificationInbox.rearmDueSnoozes(
 		at.toISOString(),
 		DELIVERY_LIMIT,
 	);
+	const changedUsers = new Set(rearmed);
 	// A one-day reminder can target a date that is already tomorrow in UTC+14.
 	// Query from yesterday through two UTC dates ahead, then apply the exact
 	// timezone-aware window. Keyset pagination scans the complete finite window
@@ -75,6 +77,7 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 				)
 			) {
 				remindersCreated += 1;
+				changedUsers.add(candidate.userId);
 			}
 		}
 		reminderCursor = page.nextCursor ?? undefined;
@@ -100,9 +103,11 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 			)
 		) {
 			created += 1;
+			changedUsers.add(candidate.userId);
 		}
 	}
 
+	scheduleInboxChanges(ctx.ports, changedUsers);
 	const pending = await ctx.ports.notificationInbox.listPendingPush(
 		at.toISOString(),
 		DELIVERY_LIMIT,
@@ -163,7 +168,7 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 		created,
 		reminderCandidates,
 		remindersCreated,
-		snoozesRearmed,
+		snoozesRearmed: rearmed.length,
 		deliveryGroups,
 	};
 }

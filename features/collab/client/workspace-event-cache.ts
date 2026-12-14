@@ -32,7 +32,6 @@ function taskQueries(workspaceId: string): QueryFilters[] {
 	return [
 		rq(searchWorkspace).filter({ path: { workspaceId } }),
 		rq(listTasks).filter({ path: { workspaceId } }),
-		rq(listNotifications).filter(),
 	];
 }
 function pageQueries(workspaceId: string): QueryFilters[] {
@@ -91,7 +90,10 @@ export function workspaceEventQueries(
 ): QueryFilters[] {
 	if (event.workspaceId !== workspaceId) return [];
 	if (isPageAgentActivity(event)) return [];
-	if (isWorkspaceTaskEvent(event)) return taskQueries(workspaceId);
+	// Page and task edits can change action availability. On reconnect the
+	// account channel reconciles the inbox once, independently of this one.
+	if (isWorkspaceTaskEvent(event))
+		return [...taskQueries(workspaceId), rq(listNotifications).filter()];
 	if (isWorkspaceCanvasEvent(event))
 		return [
 			...canvasQueries(workspaceId),
@@ -100,6 +102,7 @@ export function workspaceEventQueries(
 		];
 	return [
 		...pageQueries(workspaceId),
+		rq(listNotifications).filter(),
 		...workspaceEventAffectedPageIds(event).flatMap((id) => [
 			rq(getPage).filter({ path: { id } }),
 			rq(getPageMetadata).filter({ path: { id } }),

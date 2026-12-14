@@ -17,9 +17,11 @@ export function WorkspaceEventSubscriber({
 	workspaceId,
 	navigation,
 	embeddedAppearance = false,
+	inbox = false,
 }: {
 	workspaceId: string;
 	embeddedAppearance?: boolean;
+	inbox?: boolean;
 	/** Embedded navigation changes without changing the Next.js route params. */
 	navigation?: {
 		pageId: string | undefined;
@@ -51,6 +53,7 @@ export function WorkspaceEventSubscriber({
 			userId: currentUserId,
 			workspaceId,
 			embeddedAppearance,
+			inbox,
 			getClock: client.getClock,
 			getCurrentPageId: () => viewRef.current.pageId,
 			onPageRemoved(pageId) {
@@ -86,6 +89,7 @@ export function WorkspaceEventSubscriber({
 		queryClient,
 		workspaceId,
 		embeddedAppearance,
+		inbox,
 	]);
 	return null;
 }

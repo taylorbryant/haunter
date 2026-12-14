@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 import { TASK_REMINDER_OFFSETS } from "@/features/tasks/scheduling";
+import { createAppUnitOfWork } from "@/infra/db/provider";
 import {
 	member,
 	notificationPreferences,
@@ -123,14 +124,30 @@ describe("task assignment notifications", () => {
 			sourceBlockId: null,
 		};
 
-		const created = await repository.createTaskAssigned(
-			candidate,
-			"2026-07-25T12:00:00.000Z",
+		const hints: string[][] = [];
+		const uow = createAppUnitOfWork(database.db, (users) =>
+			hints.push([...users]),
 		);
-		const duplicate = await repository.createTaskAssigned(
-			candidate,
-			"2026-07-25T12:00:01.000Z",
-		);
+		const assign = () =>
+			uow.transaction(({ notificationInbox }) =>
+				notificationInbox.createTaskAssigned(
+					candidate,
+					"2026-07-25T12:00:00.000Z",
+				),
+			);
+		await expect(
+			uow.transaction(async ({ notificationInbox }) => {
+				await notificationInbox.createTaskAssigned(
+					candidate,
+					"2026-07-25T12:00:00.000Z",
+				);
+				throw new Error("rollback");
+			}),
+		).rejects.toThrow("rollback");
+		expect(hints).toEqual([]);
+		const created = await assign();
+		const duplicate = await assign();
+		expect(hints).toEqual([["user_assigned"]]);
 
 		expect(created).toMatchObject({
 			kind: "task.assigned",
@@ -490,10 +507,10 @@ describe("task reminder persistence", () => {
 		expect(await repository.countUnread("user_snooze")).toBe(0);
 		expect(
 			await repository.rearmDueSnoozes("2026-07-28T14:59:59.000Z", 10),
-		).toBe(0);
+		).toEqual([]);
 		expect(
 			await repository.rearmDueSnoozes("2026-07-28T15:00:00.000Z", 10),
-		).toBe(1);
+		).toEqual(["user_snooze"]);
 
 		const rearmed = await repository.listByUser("user_snooze", { limit: 10 });
 		expect(rearmed.items).toHaveLength(1);
@@ -505,11 +522,19 @@ describe("task reminder persistence", () => {
 		});
 		expect(await repository.countUnread("user_snooze")).toBe(1);
 
-		await repository.resolveTaskNotifications(
-			taskId,
-			"completed",
-			"2026-07-28T15:01:00.000Z",
+		const hints: string[][] = [];
+		const uow = createAppUnitOfWork(database.db, (users) =>
+			hints.push([...users]),
 		);
+		await uow.transaction(async (tx) => {
+			await tx.notificationInbox.resolveTaskNotifications(
+				taskId,
+				"completed",
+				"2026-07-28T15:01:00.000Z",
+			);
+			expect(hints).toEqual([]);
+		});
+		expect(hints).toEqual([["user_snooze"]]);
 		const completed = await repository.listByUser("user_snooze", {
 			limit: 10,
 		});
@@ -687,7 +712,7 @@ describe("task reminder persistence", () => {
 
 		expect(
 			await repository.rearmDueSnoozes("2026-07-28T15:00:00.000Z", 10),
-		).toBe(0);
+		).toEqual([]);
 		const [stored] = await database.db
 			.select({ actionState: notifications.actionState })
 			.from(notifications)

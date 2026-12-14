@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-type Channels = { changes: boolean; favorites: boolean };
+type Channels = { changes: boolean; favorites: boolean; inbox: boolean };
 type Subscription = Channels & { userId: string; workspaceId: string };
 
 // A web or embedded QueryClient may briefly own overlapping subscriptions.
@@ -19,6 +19,11 @@ function createStore() {
 				listeners.delete(listener);
 			};
 		},
+		inboxReady(userId: string | undefined) {
+			for (const sub of subscriptions)
+				if (sub.userId === userId && sub.inbox) return true;
+			return false;
+		},
 		ready(
 			userId: string | undefined,
 			workspaceId: string | undefined,
@@ -36,7 +41,13 @@ function createStore() {
 			return false;
 		},
 		track(userId: string, workspaceId: string) {
-			const sub = { userId, workspaceId, changes: false, favorites: false };
+			const sub = {
+				userId,
+				workspaceId,
+				changes: false,
+				favorites: false,
+				inbox: false,
+			};
 			subscriptions.add(sub);
 			return {
 				set(channel: keyof Channels, ready: boolean) {
@@ -45,7 +56,10 @@ function createStore() {
 					notify();
 				},
 				close() {
-					if (subscriptions.delete(sub) && (sub.changes || sub.favorites))
+					if (
+						subscriptions.delete(sub) &&
+						(sub.changes || sub.favorites || sub.inbox)
+					)
 						notify();
 				},
 			};

@@ -3,6 +3,12 @@ import { z } from "zod";
 import { CanvasAgentActivitySchema } from "@/features/agents/canvas-activity";
 import { WorkspaceEventSchema, WorkspaceFavoritesEventSchema } from "./schemas";
 
+// The inbox spans workspaces. Send only a refresh signal, never contents or IDs.
+export const inboxChanges = defineChannel("notifications.inbox.v1", {
+	params: z.object({ userId: z.string().min(1) }),
+	events: { changed: z.object({}).strict() },
+});
+
 /** Projection and presence hints; document content uses Yjs and tldraw sync. */
 export const workspaceChanges = defineChannel("workspace.changes", {
 	params: z.object({ workspaceId: z.string().min(1) }),

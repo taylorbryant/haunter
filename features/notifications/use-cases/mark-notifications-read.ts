@@ -1,5 +1,6 @@
 import "@beignet/core/server-only";
 import { z } from "zod";
+import { scheduleInboxChanges } from "@/features/collab/server/inbox-events";
 import { appError } from "@/features/shared/errors";
 import { requireUser } from "@/lib/auth";
 import { useCase } from "@/lib/use-case";
@@ -17,6 +18,7 @@ export const markNotificationReadUseCase = useCase
 		if (!(await ctx.ports.notificationInbox.markRead(user.id, input.id))) {
 			throw appError("NotificationNotFound");
 		}
+		scheduleInboxChanges(ctx.ports, [user.id]);
 		return {
 			unreadCount: await ctx.ports.notificationInbox.countUnread(user.id),
 		};
@@ -29,5 +31,6 @@ export const markAllNotificationsReadUseCase = useCase
 	.run(async ({ ctx }) => {
 		const user = requireUser(ctx);
 		await ctx.ports.notificationInbox.markAllRead(user.id);
+		scheduleInboxChanges(ctx.ports, [user.id]);
 		return { unreadCount: 0 };
 	});

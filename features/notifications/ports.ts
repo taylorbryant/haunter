@@ -92,7 +92,8 @@ export interface NotificationRepository {
 		actionAt: string,
 	): Promise<void>;
 	dismissScheduledForTasks(taskIds: string[], actionAt: string): Promise<void>;
-	rearmDueSnoozes(now: string, limit: number): Promise<number>;
+	/** One recipient ID per notification successfully rearmed. */
+	rearmDueSnoozes(now: string, limit: number): Promise<string[]>;
 	getPreferences(userId: string): Promise<NotificationPreferences>;
 	updatePreferences(
 		userId: string,

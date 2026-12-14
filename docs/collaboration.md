@@ -70,6 +70,19 @@ image URLs and chosen display widths stay intact. The script skips unreadable
 files, external URLs and trashed pages. Rerun after concurrent edits to pick
 up skipped conflicts. Pages with complete dimensions are left alone.
 
+### Notification refresh
+
+The web app subscribes to a private inbox channel on the existing live-update
+stream. It covers all workspaces for the signed-in user. Embedded editors
+cannot subscribe. Messages carry an empty payload, and the browser fetches
+the current inbox through the normal authenticated API.
+
+The badge refreshes on changes and reconnects, with a five-minute backup poll
+while the inbox channel is connected. Without that channel it checks every
+30 seconds. Opening the panel also refreshes the list. Run the worker and web
+app with the same Redis broadcast configuration so assignments made in the
+collaborative editor can trigger immediate refreshes.
+
 ### Agent presence in page headers
 
 With [workspace live updates](deployment.md#optional-services) enabled

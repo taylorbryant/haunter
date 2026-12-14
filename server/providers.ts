@@ -32,7 +32,8 @@ const bestEffortWorkProvider = createProvider<Pick<AppPorts, "logger">>()({
 		return {
 			ports: {
 				bestEffortWork: createNextBestEffortWorkPort({
-					defer: after,
+					// The standalone collaboration worker has no Next request context.
+					defer: process.env.NEXT_RUNTIME === "nodejs" ? after : (run) => run(),
 					onError: (error) =>
 						ports.logger.warn("Best-effort work failed", { error }),
 				}),
@@ -87,8 +88,8 @@ export const providers = [
 	createPinoLoggerProvider(),
 	bestEffortWorkProvider,
 	drizzleSqliteProvider,
-	appDatabaseProvider,
 	workspaceBroadcastProvider,
+	appDatabaseProvider,
 	// Failed channel results must fail the schedule invocation so production
 	// monitoring sees delivery failures; the inbox still owns retry timing.
 	createInlineNotificationsProvider({
