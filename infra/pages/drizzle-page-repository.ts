@@ -79,6 +79,7 @@ function searchTextForRow(
 
 export function createDrizzlePageRepository(
 	db: DrizzleSqliteDatabase<typeof schema>,
+	changedInboxes?: Set<string>,
 ): PageRepository {
 	const repository: PageRepository = {
 		async listMetaByWorkspace(scope) {
@@ -310,15 +311,51 @@ export function createDrizzlePageRepository(
 		},
 		async setDeletedByIds(scope, ids: string[], deletedAt: string | null) {
 			if (ids.length === 0) return;
-			await db
+			const workspaceId = tenantScopeId(scope);
+			const updated = await db
 				.update(schema.pages)
 				.set({ deletedAt, updatedAt: new Date().toISOString() })
 				.where(
 					and(
 						inArray(schema.pages.id, ids),
-						eq(schema.pages.workspaceId, tenantScopeId(scope)),
+						eq(schema.pages.workspaceId, workspaceId),
+					),
+				)
+				.returning({ id: schema.pages.id });
+			if (!changedInboxes || !updated.length) return;
+			// Page visibility changes the inbox even though its rows are untouched.
+			// Collect recipients for the entire subtree in one scoped query.
+			const { member, notifications, tasks } = schema;
+			const recipients = await db
+				.selectDistinct({ userId: notifications.userId })
+				.from(tasks)
+				.innerJoin(
+					notifications,
+					and(
+						eq(notifications.entityId, tasks.id),
+						eq(notifications.workspaceId, tasks.workspaceId),
+						eq(notifications.userId, tasks.assigneeId),
+					),
+				)
+				.innerJoin(
+					member,
+					and(
+						eq(member.organizationId, tasks.workspaceId),
+						eq(member.userId, notifications.userId),
+					),
+				)
+				.where(
+					and(
+						eq(tasks.workspaceId, workspaceId),
+						inArray(
+							tasks.pageId,
+							updated.map(({ id }) => id),
+						),
+						eq(tasks.completed, false),
+						isNull(notifications.actionState),
 					),
 				);
+			for (const { userId } of recipients) changedInboxes.add(userId);
 		},
 		async deleteByIds(scope, ids: string[]) {
 			if (ids.length === 0) return;

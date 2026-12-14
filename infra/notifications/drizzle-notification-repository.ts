@@ -486,7 +486,7 @@ export function createDrizzleNotificationRepository(
 			for (const row of rows) changedInboxes?.add(row.userId);
 		},
 
-		async dismissScheduledForTasks(taskIds, actionAt) {
+		async dismissScheduledForTasks(taskIds, actionAt, affectedAssignees) {
 			if (taskIds.length === 0) return;
 			const rows = await db
 				.update(schema.notifications)
@@ -515,6 +515,11 @@ export function createDrizzleNotificationRepository(
 				)
 				.returning({ userId: schema.notifications.userId });
 			for (const row of rows) changedInboxes?.add(row.userId);
+			// Assignment rows stay intact. Changing the assignee can hide or
+			// reveal them independently of the reminders dismissed above.
+			for (const userId of affectedAssignees) {
+				if (userId) changedInboxes?.add(userId);
+			}
 		},
 
 		async rearmDueSnoozes(now, limit) {

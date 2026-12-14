@@ -91,7 +91,11 @@ export interface NotificationRepository {
 		state: Exclude<NotificationActionState, "snoozed">,
 		actionAt: string,
 	): Promise<void>;
-	dismissScheduledForTasks(taskIds: string[], actionAt: string): Promise<void>;
+	dismissScheduledForTasks(
+		taskIds: string[],
+		actionAt: string,
+		affectedAssignees: readonly (string | null)[],
+	): Promise<void>;
 	/** One recipient ID per notification successfully rearmed. */
 	rearmDueSnoozes(now: string, limit: number): Promise<string[]>;
 	getPreferences(userId: string): Promise<NotificationPreferences>;

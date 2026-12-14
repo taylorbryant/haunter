@@ -32,7 +32,7 @@ export function createRepositories(
 		db,
 		changedInboxes,
 	);
-	const pages = createDrizzlePageRepository(db);
+	const pages = createDrizzlePageRepository(db, changedInboxes);
 	const tasks = createDrizzleTaskRepository(db);
 	const documents = createDrizzleDocumentRepository(db);
 	const pageTaskProjection = createEmbeddedTaskProjectionPort({

@@ -209,6 +209,9 @@ export async function reconcilePageTasks(
 				await ports.notificationInbox.dismissScheduledForTasks(
 					[current.id],
 					now,
+					current.assigneeId !== updated.assigneeId
+						? [current.assigneeId, updated.assigneeId]
+						: [],
 				);
 			}
 			const notification = await createTaskAssignmentNotification(
@@ -223,16 +226,18 @@ export async function reconcilePageTasks(
 	}
 
 	const foundIds = new Set(found.map((block) => block.blockId));
-	const orphanIds = existing
-		.filter(
-			(task) =>
-				task.sourceBlockId !== null && !foundIds.has(task.sourceBlockId),
-		)
-		.map((task) => task.id);
+	const orphans = existing.filter(
+		(task) => task.sourceBlockId !== null && !foundIds.has(task.sourceBlockId),
+	);
 
-	if (orphanIds.length > 0) {
+	if (orphans.length > 0) {
 		changed = true;
-		await ports.notificationInbox.dismissScheduledForTasks(orphanIds, now);
+		const orphanIds = orphans.map((task) => task.id);
+		await ports.notificationInbox.dismissScheduledForTasks(
+			orphanIds,
+			now,
+			orphans.map((task) => task.assigneeId),
+		);
 		await ports.tasks.deleteByIds(scope, orphanIds);
 	}
 

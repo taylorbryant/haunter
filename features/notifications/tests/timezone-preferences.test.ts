@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { createTenant, createTenantScope } from "@beignet/core/ports";
 import { eq } from "drizzle-orm";
 import { TASK_REMINDER_OFFSETS } from "@/features/tasks/scheduling";
 import { createAppUnitOfWork } from "@/infra/db/provider";
@@ -7,6 +8,7 @@ import {
 	notificationPreferences,
 	notifications,
 	organization,
+	pages,
 	tasks,
 	user,
 } from "@/infra/db/schema";
@@ -102,9 +104,22 @@ describe("task assignment notifications", () => {
 		});
 
 		const repository = database.repositories.notificationInbox;
+		const scope = createTenantScope(createTenant("workspace_test"));
+		const pageId = crypto.randomUUID();
+		await database.db.insert(pages).values({
+			id: pageId,
+			userId: "user_assigned",
+			workspaceId: "workspace_test",
+			title: "Launch",
+			position: 0,
+			createdAt: now.toISOString(),
+			updatedAt: now.toISOString(),
+			contentUpdatedAt: now.toISOString(),
+		});
 		const taskId = crypto.randomUUID();
 		await database.db.insert(tasks).values({
 			id: taskId,
+			pageId,
 			userId: "user_assigned",
 			workspaceId: "workspace_test",
 			assigneeId: "user_assigned",
@@ -120,7 +135,7 @@ describe("task assignment notifications", () => {
 			title: "Review the launch plan",
 			assignedByUserId: "user_manager",
 			assignedByName: "Manager",
-			pageId: null,
+			pageId,
 			sourceBlockId: null,
 		};
 
@@ -181,10 +196,35 @@ describe("task assignment notifications", () => {
 			taskCanComplete: true,
 		});
 
-		await database.db
-			.update(tasks)
-			.set({ assigneeId: "user_replacement" })
-			.where(eq(tasks.id, taskId));
+		hints.length = 0;
+		await uow.transaction((tx) =>
+			tx.pages.setDeletedByIds(
+				createTenantScope(createTenant("other_workspace")),
+				[pageId],
+				now.toISOString(),
+			),
+		);
+		expect(hints).toEqual([]);
+		await uow.transaction((tx) =>
+			tx.pages.setDeletedByIds(scope, [pageId], now.toISOString()),
+		);
+		expect(await repository.countUnread("user_assigned")).toBe(0);
+		await uow.transaction((tx) =>
+			tx.pages.setDeletedByIds(scope, [pageId], null),
+		);
+		expect(await repository.countUnread("user_assigned")).toBe(1);
+		expect(hints).toEqual([["user_assigned"], ["user_assigned"]]);
+
+		await uow.transaction(async (tx) => {
+			await tx.tasks.update(scope, taskId, { assigneeId: "user_replacement" });
+			await tx.notificationInbox.dismissScheduledForTasks(
+				[taskId],
+				now.toISOString(),
+				["user_assigned", "user_replacement"],
+			);
+		});
+		expect(hints.at(-1)).toEqual(["user_assigned", "user_replacement"]);
+		expect(await repository.countUnread("user_assigned")).toBe(0);
 		expect(
 			(await repository.listByUser("user_assigned", { limit: 10 })).items,
 		).toEqual([]);
@@ -194,6 +234,7 @@ describe("task assignment notifications", () => {
 		).toMatchObject({
 			taskAssigneeId: "user_replacement",
 			taskAvailable: false,
+			actionState: null,
 		});
 	});
 });
