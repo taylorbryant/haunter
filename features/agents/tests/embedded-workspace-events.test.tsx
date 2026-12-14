@@ -16,6 +16,7 @@ import { createAppBroadcastClient } from "@/client/broadcasts";
 import { installSessionCredential } from "@/client/session-recovery";
 import { AppSessionProvider } from "@/components/app-session-provider";
 import {
+	inboxChanges,
 	workspaceChanges,
 	workspaceFavorites,
 } from "@/features/collab/channels";
@@ -291,6 +292,7 @@ test.each(["view", "edit"] as const)(
 			allowed.unsubscribe();
 			await until(() => f.bus.subscriberCount() === 0);
 			for (const [channel, params] of [
+				[inboxChanges, { userId: f.userId }],
 				[embeddedAppearanceChanges, { userId: "other-user" }],
 				[workspaceChanges, { workspaceId: "other-workspace" }],
 				[

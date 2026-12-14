@@ -25,10 +25,14 @@ import { createCollaborativeTaskSourceDocuments } from "@/infra/documents/task-s
 
 export function createRepositories(
 	db: DrizzleSqliteDatabase<typeof schema>,
+	changedInboxes?: Set<string>,
 ): Omit<AppTransactionPorts, "idempotency"> {
 	const members = createDrizzleMemberRepository(db);
-	const notificationInbox = createDrizzleNotificationRepository(db);
-	const pages = createDrizzlePageRepository(db);
+	const notificationInbox = createDrizzleNotificationRepository(
+		db,
+		changedInboxes,
+	);
+	const pages = createDrizzlePageRepository(db, changedInboxes);
 	const tasks = createDrizzleTaskRepository(db);
 	const documents = createDrizzleDocumentRepository(db);
 	const pageTaskProjection = createEmbeddedTaskProjectionPort({

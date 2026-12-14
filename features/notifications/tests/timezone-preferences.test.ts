@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { createTenant, createTenantScope } from "@beignet/core/ports";
 import { eq } from "drizzle-orm";
 import { TASK_REMINDER_OFFSETS } from "@/features/tasks/scheduling";
+import { createAppUnitOfWork } from "@/infra/db/provider";
 import {
 	member,
 	notificationPreferences,
 	notifications,
 	organization,
+	pages,
 	tasks,
 	user,
 } from "@/infra/db/schema";
@@ -101,9 +104,22 @@ describe("task assignment notifications", () => {
 		});
 
 		const repository = database.repositories.notificationInbox;
+		const scope = createTenantScope(createTenant("workspace_test"));
+		const pageId = crypto.randomUUID();
+		await database.db.insert(pages).values({
+			id: pageId,
+			userId: "user_assigned",
+			workspaceId: "workspace_test",
+			title: "Launch",
+			position: 0,
+			createdAt: now.toISOString(),
+			updatedAt: now.toISOString(),
+			contentUpdatedAt: now.toISOString(),
+		});
 		const taskId = crypto.randomUUID();
 		await database.db.insert(tasks).values({
 			id: taskId,
+			pageId,
 			userId: "user_assigned",
 			workspaceId: "workspace_test",
 			assigneeId: "user_assigned",
@@ -119,18 +135,34 @@ describe("task assignment notifications", () => {
 			title: "Review the launch plan",
 			assignedByUserId: "user_manager",
 			assignedByName: "Manager",
-			pageId: null,
+			pageId,
 			sourceBlockId: null,
 		};
 
-		const created = await repository.createTaskAssigned(
-			candidate,
-			"2026-07-25T12:00:00.000Z",
+		const hints: string[][] = [];
+		const uow = createAppUnitOfWork(database.db, (users) =>
+			hints.push([...users]),
 		);
-		const duplicate = await repository.createTaskAssigned(
-			candidate,
-			"2026-07-25T12:00:01.000Z",
-		);
+		const assign = () =>
+			uow.transaction(({ notificationInbox }) =>
+				notificationInbox.createTaskAssigned(
+					candidate,
+					"2026-07-25T12:00:00.000Z",
+				),
+			);
+		await expect(
+			uow.transaction(async ({ notificationInbox }) => {
+				await notificationInbox.createTaskAssigned(
+					candidate,
+					"2026-07-25T12:00:00.000Z",
+				);
+				throw new Error("rollback");
+			}),
+		).rejects.toThrow("rollback");
+		expect(hints).toEqual([]);
+		const created = await assign();
+		const duplicate = await assign();
+		expect(hints).toEqual([["user_assigned"]]);
 
 		expect(created).toMatchObject({
 			kind: "task.assigned",
@@ -164,10 +196,35 @@ describe("task assignment notifications", () => {
 			taskCanComplete: true,
 		});
 
-		await database.db
-			.update(tasks)
-			.set({ assigneeId: "user_replacement" })
-			.where(eq(tasks.id, taskId));
+		hints.length = 0;
+		await uow.transaction((tx) =>
+			tx.pages.setDeletedByIds(
+				createTenantScope(createTenant("other_workspace")),
+				[pageId],
+				now.toISOString(),
+			),
+		);
+		expect(hints).toEqual([]);
+		await uow.transaction((tx) =>
+			tx.pages.setDeletedByIds(scope, [pageId], now.toISOString()),
+		);
+		expect(await repository.countUnread("user_assigned")).toBe(0);
+		await uow.transaction((tx) =>
+			tx.pages.setDeletedByIds(scope, [pageId], null),
+		);
+		expect(await repository.countUnread("user_assigned")).toBe(1);
+		expect(hints).toEqual([["user_assigned"], ["user_assigned"]]);
+
+		await uow.transaction(async (tx) => {
+			await tx.tasks.update(scope, taskId, { assigneeId: "user_replacement" });
+			await tx.notificationInbox.dismissScheduledForTasks(
+				[taskId],
+				now.toISOString(),
+				["user_assigned", "user_replacement"],
+			);
+		});
+		expect(hints.at(-1)).toEqual(["user_assigned", "user_replacement"]);
+		expect(await repository.countUnread("user_assigned")).toBe(0);
 		expect(
 			(await repository.listByUser("user_assigned", { limit: 10 })).items,
 		).toEqual([]);
@@ -177,6 +234,7 @@ describe("task assignment notifications", () => {
 		).toMatchObject({
 			taskAssigneeId: "user_replacement",
 			taskAvailable: false,
+			actionState: null,
 		});
 	});
 });
@@ -490,10 +548,10 @@ describe("task reminder persistence", () => {
 		expect(await repository.countUnread("user_snooze")).toBe(0);
 		expect(
 			await repository.rearmDueSnoozes("2026-07-28T14:59:59.000Z", 10),
-		).toBe(0);
+		).toEqual([]);
 		expect(
 			await repository.rearmDueSnoozes("2026-07-28T15:00:00.000Z", 10),
-		).toBe(1);
+		).toEqual(["user_snooze"]);
 
 		const rearmed = await repository.listByUser("user_snooze", { limit: 10 });
 		expect(rearmed.items).toHaveLength(1);
@@ -505,11 +563,19 @@ describe("task reminder persistence", () => {
 		});
 		expect(await repository.countUnread("user_snooze")).toBe(1);
 
-		await repository.resolveTaskNotifications(
-			taskId,
-			"completed",
-			"2026-07-28T15:01:00.000Z",
+		const hints: string[][] = [];
+		const uow = createAppUnitOfWork(database.db, (users) =>
+			hints.push([...users]),
 		);
+		await uow.transaction(async (tx) => {
+			await tx.notificationInbox.resolveTaskNotifications(
+				taskId,
+				"completed",
+				"2026-07-28T15:01:00.000Z",
+			);
+			expect(hints).toEqual([]);
+		});
+		expect(hints).toEqual([["user_snooze"]]);
 		const completed = await repository.listByUser("user_snooze", {
 			limit: 10,
 		});
@@ -687,7 +753,7 @@ describe("task reminder persistence", () => {
 
 		expect(
 			await repository.rearmDueSnoozes("2026-07-28T15:00:00.000Z", 10),
-		).toBe(0);
+		).toEqual([]);
 		const [stored] = await database.db
 			.select({ actionState: notifications.actionState })
 			.from(notifications)

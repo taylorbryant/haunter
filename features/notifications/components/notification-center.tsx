@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
+import { useInboxPolling } from "@/features/collab/client/use-workspace-polling";
 import {
 	commitNotificationReadCache,
 	invalidateNotifications,
@@ -53,7 +54,8 @@ import {
 } from "@/features/notifications/client/queries";
 import type { Notification } from "@/features/notifications/schemas";
 import { useTaskMutations } from "@/features/tasks/client/use-task-mutations";
-import { useTaskRefetchOptions } from "@/features/tasks/client/use-task-refetch-options";
+import { useTaskAwareRefetchOptions } from "@/features/tasks/client/use-task-refetch-options";
+import { taskWriteBlocksQuery } from "@/features/tasks/client/write-state";
 import { formatDueDateTimeLabel, parseIsoDate } from "@/lib/due-date";
 import { cn } from "@/lib/utils";
 
@@ -315,7 +317,7 @@ export function NotificationCenter() {
 	const { isMobile, setOpenMobile } = useSidebar();
 	const router = useRouter();
 	const queryClient = useQueryClient();
-	const refetchOptions = useTaskRefetchOptions();
+	const refetchOptions = useTaskAwareRefetchOptions(useInboxPolling());
 	const [open, setOpen] = useState(false);
 	const mutations = useTaskMutations();
 
@@ -326,7 +328,8 @@ export function NotificationCenter() {
 	});
 	const query = useQuery({
 		...listNotificationsQueryOptions(),
-		enabled: open,
+		enabled: (query) => open && !taskWriteBlocksQuery(queryClient, query),
+		staleTime: 0,
 		...refetchOptions,
 		refetchInterval: open ? refetchOptions.refetchInterval : false,
 		meta: { errorMode: "inline" },

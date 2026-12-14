@@ -94,6 +94,7 @@ async function createFixture(
 	const workspaceEvents = createTestWorkspaceEventPublisher();
 	const assignmentNotifications: Notification[] = [];
 	const dismissedScheduledTaskIds: string[] = [];
+	const affectedAssignees: string[] = [];
 	const {
 		bestEffortWork,
 		pending: pendingBestEffortWork,
@@ -137,8 +138,14 @@ async function createFixture(
 				item.readAt = actionAt;
 			}
 		},
-		async dismissScheduledForTasks(taskIds: string[]) {
+		async dismissScheduledForTasks(
+			taskIds: string[],
+			_actionAt: string,
+			assignees: readonly (string | null)[],
+		) {
 			dismissedScheduledTaskIds.push(...taskIds);
+			for (const userId of assignees)
+				if (userId) affectedAssignees.push(userId);
 		},
 		async getPreferences() {
 			return {
@@ -271,6 +278,7 @@ async function createFixture(
 
 	return {
 		flushBestEffortWork,
+		affectedAssignees,
 		assignmentNotifications,
 		dismissedScheduledTaskIds,
 		notificationInbox,
@@ -1125,6 +1133,32 @@ describe("task assignment", () => {
 				assignedByName: "Test User",
 			},
 		});
+	});
+
+	it("refreshes the previous inbox when a task is unassigned without creating another notification", async () => {
+		const {
+			affectedAssignees,
+			assignmentNotifications,
+			workspace,
+			tester,
+			ctx,
+		} = await createFixture();
+		const task = await tester.run(
+			createTaskUseCase,
+			{
+				workspaceId: workspace.id,
+				title: "Review",
+				assigneeId: "user_teammate",
+			},
+			{ ctx },
+		);
+		await tester.run(
+			updateTaskUseCase,
+			{ id: task.id, assigneeId: null },
+			{ ctx },
+		);
+		expect(affectedAssignees).toEqual(["user_teammate"]);
+		expect(assignmentNotifications).toHaveLength(1);
 	});
 
 	it("assigns new auto-assignee page task blocks to the saver", async () => {

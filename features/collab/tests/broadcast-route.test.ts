@@ -23,6 +23,7 @@ import {
 	type CachedCanvasAgentActivity,
 } from "@/features/agents/client/canvas-activity-cache";
 import { listTasksQueryOptions } from "@/features/tasks/client/queries";
+import { listNotificationsQueryOptions } from "@/features/notifications/client/queries";
 import { getPageNavigationQueryOptions } from "@/features/pages/client/queries";
 import { appPorts } from "@/infra/port-wiring";
 import { routeAuth } from "@/lib/route-auth";
@@ -41,6 +42,7 @@ import {
 import { channels } from "@/server/broadcasts";
 import { type AppServiceContextInput, appContext } from "@/server/context";
 import {
+	inboxChanges,
 	workspaceChanges,
 	workspaceCanvasActivity,
 	workspaceFavorites,
@@ -231,6 +233,7 @@ describe("workspace broadcast route", () => {
 		});
 		const unsubscribe = subscribeToWorkspaceChanges({
 			client: updatedClient,
+			inbox: true,
 			queryClient,
 			userId: "user_1",
 			workspaceId,
@@ -243,12 +246,23 @@ describe("workspace broadcast route", () => {
 		});
 		let running: Promise<unknown> | undefined;
 		try {
-			await until(() => legacyReady === 1 && f.bus.subscriberCount() === 4);
-			// Two browser connections, despite the new client subscribing to three
+			await until(() => legacyReady === 1 && f.bus.subscriberCount() === 5);
+			// Two browser connections, despite the new client subscribing to four
 			// channels. These hints must not consume an additional connection lease.
 			expect(f.acquired()).toBe(2);
 			queryClient.setQueryData(taskKey, { items: [] });
 			queryClient.setQueryData(navigationKey, { favorites: [] });
+			const badge = listNotificationsQueryOptions(1).queryKey;
+			queryClient.setQueryData(badge, { unreadCount: 0 });
+			await f.bus.port.publish(inboxChanges, {
+				params: { userId: "user_1" },
+				event: "changed",
+				data: {},
+			});
+			await until(
+				() => queryClient.getQueryState(badge)?.isInvalidated === true,
+			);
+			expect(queryClient.getQueryState(taskKey)?.isInvalidated).toBe(false);
 			for (const params of [
 				{ workspaceId, userId: "user_2" },
 				{ workspaceId: "other_workspace", userId: "user_1" },
@@ -488,27 +502,33 @@ describe("workspace broadcast route", () => {
 		}
 	});
 
-	it("rejects subscriptions to another user's favorites before opening the stream", async () => {
-		const f = await fixture();
-		try {
-			const denied = deferred<unknown>();
-			f.client.subscribe(workspaceFavorites, {
-				params: { workspaceId: "workspace_1", userId: "user_2" },
-				onSync() {
-					throw new Error("Unauthorized readiness");
-				},
-				onEvent() {
-					throw new Error("Personal event leaked");
-				},
-				onError: denied.resolve,
-			});
-			expect(await denied.promise).toMatchObject({ status: 403 });
-			await until(() => f.released() === 1);
-			expect(f.bus.subscriberCount()).toBe(0);
-		} finally {
-			await f.close();
-		}
-	});
+	it.each([workspaceFavorites, inboxChanges])(
+		"rejects subscriptions to another user's $name before opening the stream",
+		async (channel) => {
+			const f = await fixture();
+			try {
+				const denied = deferred<unknown>();
+				f.client.subscribe(channel, {
+					params:
+						channel === inboxChanges
+							? { userId: "user_2" }
+							: { workspaceId: "workspace_1", userId: "user_2" },
+					onSync() {
+						throw new Error("Unauthorized readiness");
+					},
+					onEvent() {
+						throw new Error("Personal event leaked");
+					},
+					onError: denied.resolve,
+				});
+				expect(await denied.promise).toMatchObject({ status: 403 });
+				await until(() => f.released() === 1);
+				expect(f.bus.subscriberCount()).toBe(0);
+			} finally {
+				await f.close();
+			}
+		},
+	);
 
 	it.each([workspaceChanges, workspaceCanvasActivity, workspaceFavorites])(
 		"blocks cross-workspace access to $name without subscribing",

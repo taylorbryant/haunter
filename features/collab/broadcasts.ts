@@ -4,10 +4,18 @@ import { appError } from "@/features/shared/errors";
 import { requireActiveWorkspaceScope, requireUser } from "@/lib/auth";
 import { defineChannelBinding } from "@/lib/broadcasting";
 import {
+	inboxChanges,
 	workspaceChanges,
 	workspaceCanvasActivity,
 	workspaceFavorites,
 } from "./channels";
+
+export const inboxChangesBinding = defineChannelBinding(inboxChanges, {
+	authorize({ ctx, params }) {
+		if (ctx.embeddedEditor || params.userId !== requireUser(ctx).id)
+			throw appError("Forbidden");
+	},
+});
 
 async function authorizeWorkspace({
 	ctx,

@@ -167,6 +167,7 @@ function currentScheduleVersionCondition() {
 
 export function createDrizzleNotificationRepository(
 	db: DrizzleSqliteDatabase<typeof schema>,
+	changedInboxes?: Set<string>,
 ): NotificationRepository {
 	async function readPreferences(userId: string) {
 		const [row] = await db
@@ -468,7 +469,7 @@ export function createDrizzleNotificationRepository(
 		},
 
 		async resolveTaskNotifications(taskId, state, actionAt) {
-			await db
+			const rows = await db
 				.update(schema.notifications)
 				.set({
 					actionState: state,
@@ -480,12 +481,14 @@ export function createDrizzleNotificationRepository(
 					pushClaimToken: null,
 					pushNextAttemptAt: null,
 				})
-				.where(eq(schema.notifications.entityId, taskId));
+				.where(eq(schema.notifications.entityId, taskId))
+				.returning({ userId: schema.notifications.userId });
+			for (const row of rows) changedInboxes?.add(row.userId);
 		},
 
-		async dismissScheduledForTasks(taskIds, actionAt) {
+		async dismissScheduledForTasks(taskIds, actionAt, affectedAssignees) {
 			if (taskIds.length === 0) return;
-			await db
+			const rows = await db
 				.update(schema.notifications)
 				.set({
 					actionState: "dismissed",
@@ -509,7 +512,14 @@ export function createDrizzleNotificationRepository(
 							eq(schema.notifications.actionState, "snoozed"),
 						),
 					),
-				);
+				)
+				.returning({ userId: schema.notifications.userId });
+			for (const row of rows) changedInboxes?.add(row.userId);
+			// Assignment rows stay intact. Changing the assignee can hide or
+			// reveal them independently of the reminders dismissed above.
+			for (const userId of affectedAssignees) {
+				if (userId) changedInboxes?.add(userId);
+			}
 		},
 
 		async rearmDueSnoozes(now, limit) {
@@ -563,7 +573,7 @@ export function createDrizzleNotificationRepository(
 				.orderBy(schema.notifications.snoozedUntil)
 				.limit(limit);
 
-			let rearmed = 0;
+			const rearmed: string[] = [];
 			const rearmAt = new Date(now);
 			for (const row of rows) {
 				const item = row.notification;
@@ -693,7 +703,7 @@ export function createDrizzleNotificationRepository(
 						),
 					)
 					.returning({ id: schema.notifications.id });
-				rearmed += claimed.length;
+				if (claimed.length) rearmed.push(item.userId);
 			}
 			return rearmed;
 		},
@@ -1077,6 +1087,7 @@ export function createDrizzleNotificationRepository(
 				})
 				.onConflictDoNothing()
 				.returning();
+			if (row) changedInboxes?.add(row.userId);
 			return row ? toNotification(row) : null;
 		},
 

@@ -19,9 +19,11 @@ import {
 	clearCanvasAgentActivity,
 	receiveCanvasAgentActivity,
 } from "@/features/agents/client/canvas-activity-cache";
+import { listNotifications } from "@/features/notifications/contracts";
 import { listPages } from "@/features/pages/contracts";
 import type { PageMeta } from "@/features/pages/schemas";
 import {
+	inboxChanges,
 	workspaceChanges,
 	workspaceCanvasActivity,
 	workspaceFavorites,
@@ -52,6 +54,7 @@ export function subscribeToWorkspaceChanges(options: {
 	onSync?(info: BroadcastConnectionInfo): void;
 	refreshGate?: BroadcastRefreshGate;
 	embeddedAppearance?: boolean;
+	inbox?: boolean;
 }) {
 	const { queryClient, userId, workspaceId } = options;
 	const clearPagePresence = () =>
@@ -99,7 +102,24 @@ export function subscribeToWorkspaceChanges(options: {
 	let canvasSubscription: BroadcastClientSubscription | undefined;
 	let favoritesSubscription: BroadcastClientSubscription | undefined;
 	let appearanceSubscription: BroadcastClientSubscription | undefined;
+	let inboxSubscription: BroadcastClientSubscription | undefined;
 	try {
+		if (options.inbox) {
+			const queries = [rq(listNotifications).filter()];
+			inboxSubscription = createBroadcastQuerySubscription({
+				client: options.client,
+				channel: inboxChanges,
+				params: { userId },
+				queryClient,
+				refreshGate: gate,
+				invalidates: () => queries,
+				reconciles: queries,
+				onStatusChange(status) {
+					polling.set("inbox", status === "connected");
+				},
+				onError: options.onError,
+			});
+		}
 		if (options.embeddedAppearance) {
 			appearanceSubscription = subscribeToEmbeddedAppearanceChanges({
 				client: options.client,
@@ -191,27 +211,22 @@ export function subscribeToWorkspaceChanges(options: {
 			onError: options.onError,
 		});
 	} catch (error) {
-		closed = true;
-		polling.close();
-		stopCache();
-		clearPagePresence();
-		clearCanvasPresence();
-		subscription?.unsubscribe();
-		canvasSubscription?.unsubscribe();
-		favoritesSubscription?.unsubscribe();
-		appearanceSubscription?.unsubscribe();
+		close();
 		throw error;
 	}
-	return () => {
+	return close;
+
+	function close() {
 		if (closed) return;
 		closed = true;
 		polling.close();
 		stopCache();
+		inboxSubscription?.unsubscribe();
 		clearPagePresence();
 		clearCanvasPresence();
 		subscription?.unsubscribe();
 		canvasSubscription?.unsubscribe();
 		favoritesSubscription?.unsubscribe();
 		appearanceSubscription?.unsubscribe();
-	};
+	}
 }

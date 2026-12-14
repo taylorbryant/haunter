@@ -9,6 +9,7 @@ import {
 	createBroadcastPort,
 } from "@beignet/core/broadcasting/server";
 import {
+	inboxChanges,
 	workspaceChanges,
 	workspaceCanvasActivity,
 	workspaceFavorites,
@@ -74,6 +75,7 @@ export function controlledBroadcastClient() {
 	type Observer = {
 		onEvent(
 			event:
+				| InferChannelEvent<typeof inboxChanges>
 				| InferChannelEvent<typeof workspaceChanges>
 				| InferChannelEvent<typeof workspaceCanvasActivity>
 				| InferChannelEvent<typeof workspaceFavorites>,
@@ -82,6 +84,7 @@ export function controlledBroadcastClient() {
 		onStatusChange?(status: BroadcastClientStatus): void;
 	};
 	type ChannelName =
+		| typeof inboxChanges.name
 		| typeof workspaceChanges.name
 		| typeof workspaceCanvasActivity.name
 		| typeof workspaceFavorites.name;
@@ -106,6 +109,8 @@ export function controlledBroadcastClient() {
 	};
 	return {
 		client,
+		inboxEvent: () =>
+			observers.get(inboxChanges.name)?.onEvent({ event: "changed", data: {} }),
 		event: (data: WorkspaceEvent) =>
 			observers.get(workspaceChanges.name)?.onEvent({ event: "changed", data }),
 		favoritesEvent: (data: WorkspaceFavoritesEvent) =>

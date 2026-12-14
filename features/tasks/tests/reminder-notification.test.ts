@@ -1,9 +1,11 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import {
 	createInlineNotificationDispatcher,
 	type NotificationPreferencesPort,
 } from "@beignet/core/notifications";
+import { createRecordingBestEffortWork } from "@beignet/core/testing";
 import type { AppContext } from "@/app-context";
+import { inboxChanges } from "@/features/collab/channels";
 import type {
 	PendingPushNotification,
 	PushClaim,
@@ -191,11 +193,13 @@ describe("proactive task reminder timing", () => {
 describe("proactive task reminder schedule", () => {
 	it("creates the inbox reminder and dispatches its push batch", async () => {
 		const item = candidate();
+		const { bestEffortWork, flush } = createRecordingBestEffortWork();
+		const publish = mock(async () => {});
 		const pending: PendingPushNotification[] = [];
 		const deliveries: unknown[] = [];
 		const notificationInbox = {
 			async rearmDueSnoozes() {
-				return 0;
+				return [item.userId, "another_user"];
 			},
 			async findReminderCandidates() {
 				return { items: [item], nextCursor: null };
@@ -242,6 +246,8 @@ describe("proactive task reminder schedule", () => {
 		};
 		const ctx = {
 			ports: {
+				bestEffortWork,
+				broadcast: { publish },
 				notificationInbox,
 				notifications: {
 					async send(_definition: unknown, payload: unknown) {
@@ -263,6 +269,16 @@ describe("proactive task reminder schedule", () => {
 		);
 
 		expect(result.remindersCreated).toBe(1);
+		await flush();
+		expect(result.snoozesRearmed).toBe(2);
+		expect(publish).toHaveBeenCalledTimes(2);
+		for (const userId of [item.userId, "another_user"]) {
+			expect(publish).toHaveBeenCalledWith(inboxChanges, {
+				params: { userId },
+				event: "changed",
+				data: {},
+			});
+		}
 		expect(result.created).toBe(0);
 		expect(result.deliveryGroups).toBe(1);
 		expect(deliveries).toHaveLength(1);
@@ -281,7 +297,7 @@ describe("proactive task reminder schedule", () => {
 		const created: string[] = [];
 		const notificationInbox = {
 			async rearmDueSnoozes() {
-				return 0;
+				return [];
 			},
 			async findReminderCandidates({
 				cursor,
@@ -316,7 +332,10 @@ describe("proactive task reminder schedule", () => {
 			},
 		};
 		const ctx = {
-			ports: { notificationInbox },
+			ports: {
+				notificationInbox,
+				bestEffortWork: createRecordingBestEffortWork().bestEffortWork,
+			},
 		} as unknown as AppContext;
 
 		const result = await processOverdueNotifications(

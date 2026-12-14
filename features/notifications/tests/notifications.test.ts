@@ -1,5 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
+import { createRecordingBestEffortWork } from "@beignet/core/testing";
 import type { AppContext } from "@/app-context";
+import { inboxChanges } from "@/features/collab/channels";
 import type {
 	OverdueTaskCandidate,
 	PendingPushNotification,
@@ -40,11 +42,13 @@ function createScheduleFixture(
 	} = {},
 ) {
 	const createdKeys = new Set<string>();
+	const { bestEffortWork, flush } = createRecordingBestEffortWork();
+	const publish = mock(async () => {});
 	const pending: PendingPushNotification[] = [...(options.pending ?? [])];
 	const deliveries: unknown[] = [];
 	const notificationInbox = {
 		async rearmDueSnoozes() {
-			return 0;
+			return [];
 		},
 		async findReminderCandidates() {
 			return { items: [], nextCursor: null };
@@ -93,6 +97,8 @@ function createScheduleFixture(
 	};
 	const ctx = {
 		ports: {
+			bestEffortWork,
+			broadcast: { publish },
 			notificationInbox,
 			notifications: {
 				async send(_definition: unknown, payload: unknown) {
@@ -110,7 +116,7 @@ function createScheduleFixture(
 		},
 	} as unknown as AppContext;
 
-	return { ctx, createdKeys, deliveries };
+	return { ctx, createdKeys, deliveries, flush, publish };
 }
 
 function pendingAssignment(): PendingPushNotification {
@@ -188,6 +194,13 @@ describe("overdue notification schedule", () => {
 		expect(first.created).toBe(1);
 		expect(duplicate.created).toBe(0);
 		expect(fixture.createdKeys.size).toBe(1);
+		await fixture.flush();
+		expect(fixture.publish).toHaveBeenCalledTimes(1);
+		expect(fixture.publish).toHaveBeenCalledWith(inboxChanges, {
+			params: { userId: USER_ID },
+			event: "changed",
+			data: {},
+		});
 		expect(fixture.deliveries.length).toBeGreaterThan(0);
 	});
 

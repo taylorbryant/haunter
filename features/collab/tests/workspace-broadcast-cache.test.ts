@@ -45,13 +45,21 @@ import {
 	usePageNavigationOptions,
 } from "@/features/pages/client/use-page-list-options";
 import { listTasksQueryOptions } from "@/features/tasks/client/queries";
-import { useTaskRefetchOptions } from "@/features/tasks/client/use-task-refetch-options";
+import {
+	useTaskAwareRefetchOptions,
+	useTaskRefetchOptions,
+} from "@/features/tasks/client/use-task-refetch-options";
 import { TASK_WRITE_KEY } from "@/features/tasks/client/write-state";
 import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
-import { workspaceCanvasActivity, workspaceFavorites } from "../channels";
+import {
+	inboxChanges,
+	workspaceCanvasActivity,
+	workspaceFavorites,
+} from "../channels";
 import { subscribeToWorkspaceChanges } from "../client/broadcasts";
 import type { WorkspaceEventClock } from "../client/event-clock";
 import { createWorkspaceRefreshGate } from "../client/refresh-gate";
+import { useInboxPolling } from "../client/use-workspace-polling";
 import { workspacePollingStore } from "../client/workspace-polling";
 import {
 	createWorkspaceCanvasEvent,
@@ -66,7 +74,7 @@ afterEach(() => {
 	for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 });
 
-function fixture() {
+function fixture(inbox = false) {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false, staleTime: Infinity } },
 	});
@@ -99,6 +107,7 @@ function fixture() {
 	};
 	const unsubscribe = subscribeToWorkspaceChanges({
 		client: broadcast.client,
+		inbox,
 		queryClient,
 		userId: "user_1",
 		workspaceId: "workspace_1",
@@ -460,7 +469,13 @@ describe("workspace broadcast cache", () => {
 	});
 
 	it("waits for task writes but allows unrelated page refreshes", async () => {
-		const f = fixture();
+		const f = fixture(true);
+		const inbox = listNotificationsQueryOptions().queryKey;
+		f.queryClient.setQueryData(inbox, {
+			items: [],
+			unreadCount: 0,
+			nextCursor: null,
+		});
 		const tasks = listTasksQueryOptions("workspace_1", "open").queryKey;
 		const pages = listPagesQueryOptions("workspace_1").queryKey;
 		f.queryClient.setQueryData(tasks, { items: [], hasMore: false });
@@ -468,6 +483,8 @@ describe("workspace broadcast cache", () => {
 		const pending = deferred();
 		const write = f.writeTask("task_1", () => pending.promise);
 		await f.sync();
+		await f.inboxEvent();
+		expect(f.queryClient.getQueryState(inbox)?.isInvalidated).toBe(false);
 		expect(f.queryClient.getQueryState(tasks)?.isInvalidated).toBe(false);
 		expect(f.queryClient.getQueryState(pages)?.isInvalidated).toBe(true);
 		pending.resolve();
@@ -475,6 +492,7 @@ describe("workspace broadcast cache", () => {
 		await until(
 			() => f.queryClient.getQueryState(tasks)?.isInvalidated === true,
 		);
+		expect(f.queryClient.getQueryState(inbox)?.isInvalidated).toBe(true);
 	});
 
 	it("drops queued work on workspace/session cleanup", async () => {
@@ -661,6 +679,49 @@ describe("mounted workspace polling", () => {
 			jest.advanceTimersByTime(ms);
 		});
 	}
+
+	it("slows the badge only for its own live inbox, refreshes on hints and catches up once per reconnect", async () => {
+		const f = fixture(true);
+		const store = workspacePollingStore(f.queryClient);
+		const data = { items: [], unreadCount: 0, nextCursor: null };
+		const read = mock(() => data);
+		renderHook(
+			() =>
+				useQuery({
+					...listNotificationsQueryOptions(1),
+					...useTaskAwareRefetchOptions(useInboxPolling()),
+					initialData: data,
+					queryFn: read,
+				}),
+			{ wrapper: wrapper(f.queryClient) },
+		);
+		act(() => f.status("connected"));
+		await advance(30_000);
+		expect(read).toHaveBeenCalledTimes(1);
+		act(() => f.status("connected", inboxChanges.name));
+		expect(store.inboxReady("user_2")).toBe(false);
+		await advance(299_999);
+		expect(read).toHaveBeenCalledTimes(1);
+		await advance(1);
+		expect(read).toHaveBeenCalledTimes(2);
+		await act(async () => {
+			await f.inboxEvent();
+		});
+		expect(read).toHaveBeenCalledTimes(3);
+		act(() => f.status("reconnecting", inboxChanges.name));
+		await advance(30_000);
+		expect(read).toHaveBeenCalledTimes(4);
+		await act(async () => {
+			f.status("connected", inboxChanges.name);
+			await f.sync();
+			await f.sync(inboxChanges.name);
+		});
+		expect(read).toHaveBeenCalledTimes(5);
+		act(f.unsubscribe);
+		expect(store.inboxReady("user_1")).toBe(false);
+		await advance(30_000);
+		expect(read).toHaveBeenCalledTimes(6);
+	});
 
 	it("reschedules mounted page and navigation queries as their channels change", async () => {
 		const f = fixture();

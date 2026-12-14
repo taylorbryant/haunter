@@ -107,7 +107,13 @@ export const updateTaskUseCase = useCase
 						now,
 					);
 				} else if (schedulingChanged) {
-					await tx.notificationInbox.dismissScheduledForTasks([task.id], now);
+					await tx.notificationInbox.dismissScheduledForTasks(
+						[task.id],
+						now,
+						task.assigneeId !== updated.assigneeId
+							? [task.assigneeId, updated.assigneeId]
+							: [],
+					);
 				}
 
 				// Write the change through to the source page so the doc agrees.

@@ -39,7 +39,7 @@ export default function WorkspaceLayout({
 
 	return (
 		<CreateDialogProvider workspaceId={workspaceId}>
-			<WorkspaceEventSubscriber workspaceId={workspaceId} />
+			<WorkspaceEventSubscriber workspaceId={workspaceId} inbox />
 			{children}
 		</CreateDialogProvider>
 	);

@@ -5,14 +5,42 @@ import {
 	createDrizzleSqliteUnitOfWork,
 	type DbPort,
 } from "@beignet/provider-db-drizzle/sqlite";
+import { scheduleInboxChanges } from "@/features/collab/server/inbox-events";
 import type { AppPorts } from "@/ports";
 import { ensureDatabaseReady } from "./database-ready";
 import { createRepositories } from "./repositories";
 import type * as schema from "./schema";
 
-export const appDatabaseProvider = createProvider<{
+type DatabasePorts = Pick<
+	AppPorts,
+	"broadcast" | "bestEffortWork" | "logger"
+> & {
 	db: DbPort<typeof schema>;
-}>()({
+};
+
+// Both HTTP requests and collaborative document saves write through this
+// boundary. A rollback must discard every hint, even for a multi-task edit.
+export function createAppUnitOfWork(
+	db: DbPort<typeof schema>["drizzle"],
+	onInboxChanges: (users: ReadonlySet<string>) => void,
+): AppPorts["uow"] {
+	return {
+		async transaction(work) {
+			const changedInboxes = new Set<string>();
+			const result = await createDrizzleSqliteUnitOfWork({
+				db,
+				createTransactionPorts: (tx) => ({
+					...createRepositories(tx, changedInboxes),
+					idempotency: createDrizzleSqliteIdempotencyPort(tx),
+				}),
+			}).transaction(work);
+			if (changedInboxes.size) onInboxChanges(changedInboxes);
+			return result;
+		},
+	};
+}
+
+export const appDatabaseProvider = createProvider<DatabasePorts>()({
 	name: "app-database",
 
 	async setup({ ports }) {
@@ -49,13 +77,9 @@ export const appDatabaseProvider = createProvider<{
 		> = {
 			...repositories,
 			idempotency,
-			uow: createDrizzleSqliteUnitOfWork({
-				db: dbPort.drizzle,
-				createTransactionPorts: (tx) => ({
-					...createRepositories(tx),
-					idempotency: createDrizzleSqliteIdempotencyPort(tx),
-				}),
-			}),
+			uow: createAppUnitOfWork(dbPort.drizzle, (users) =>
+				scheduleInboxChanges(ports, users),
+			),
 		};
 
 		return {
