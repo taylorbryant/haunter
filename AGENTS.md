@@ -48,7 +48,27 @@ need a richer reference slice with policy, client helpers, workflow artifacts,
 events, listener registration, jobs, and outbox wiring. After changing the Drizzle schema in
 `infra/db/schema/`, run `bun beignet db generate` then `bun beignet db migrate`.
 
+## Inspect a change
+
+Use Haunter's contract name or HTTP method and path to trace a change.
+For example, these commands find notification callers and follow the route
+through its hooks and use case.
+
+```bash
+bun beignet explain contract listNotifications --consumers
+bun beignet explain route "GET /api/notifications" --flow
+```
+
+Check wrappers and dynamic callers separately. After changing agent input or
+output schemas, run `bun run generate:agent-schemas` and commit the updated
+JSON. The production build runs `bun run check:agent-schemas` to catch drift.
+
 ## Validation loop
+
+Use `bun beignet check --changed --plan` to preview relevant tests without
+running them. Add `--base origin/main` to include commits on this branch.
+Haunter's test script builds the MCP app before running Bun tests, so
+`bun beignet check --changed` can fall back to the full suite.
 
 Run after every change:
 
@@ -108,7 +128,7 @@ skill-loading block.
 
 `.mcp.json` registers the app-local `@beignet/cli` bin at
 `./node_modules/.bin/beignet mcp`. It exposes these structured tools:
-`app_map`, `explain`, `check`, `db`, `db_status`, `db_schema_sync`, `task_run`,
+`app_map`, `explain`, `check_plan`, `check`, `db`, `db_status`, `db_schema_sync`, `task_run`,
 `schedule_run`, `outbox_inspect`, `outbox_run`, `routes`, `doctor`,
 `doctor_fix_plan`, `doctor_fix`, `lint`, `make`, and `provider_add`.
 
