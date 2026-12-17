@@ -1,4 +1,5 @@
 import "@beignet/core/server-only";
+import { sanitizeError } from "@beignet/core/ports";
 import type { AppContext } from "@/app-context";
 import {
 	workspaceChanges,
@@ -27,7 +28,7 @@ async function publishSafely(
 		});
 	} catch (error) {
 		ctx.ports.logger.warn("Failed to broadcast a workspace event", {
-			error,
+			error: sanitizeError(error),
 			type: event.type,
 			workspaceId: event.workspaceId,
 		});
@@ -79,7 +80,7 @@ export function scheduleWorkspaceFavoritesEvent(
 			});
 		} catch (error) {
 			ctx.ports.logger.warn("Failed to broadcast a favorites event", {
-				error,
+				error: sanitizeError(error),
 				workspaceId: event.workspaceId,
 			});
 		}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import { createRecordingBestEffortWork } from "@beignet/core/testing";
+import type { AppContext } from "@/app-context";
 import { WorkspaceFavoritesEventSchema } from "../schemas";
+import {
+	scheduleWorkspaceFavoritesEvent,
+	scheduleWorkspaceTaskEvent,
+} from "../server/workspace-events";
 import {
 	createWorkspaceCanvasEvent,
 	createWorkspaceFavoritesEvent,
@@ -14,6 +20,42 @@ import {
 } from "../workspace-events";
 
 describe("workspace events", () => {
+	it("logs failed broadcasts without exposing transport errors or user data", async () => {
+		const { bestEffortWork, flush } = createRecordingBestEffortWork();
+		const warnings: unknown[] = [];
+		const ctx = {
+			ports: {
+				bestEffortWork,
+				broadcast: {
+					async publish() {
+						throw Object.assign(new Error("private transport address"), {
+							code: "ECONNRESET",
+						});
+					},
+				},
+				logger: {
+					warn(_message: string, metadata: unknown) {
+						warnings.push(metadata);
+					},
+				},
+			},
+		} as unknown as AppContext;
+		const workspaceId = "workspace_1";
+		scheduleWorkspaceTaskEvent(ctx, { workspaceId, taskId: "task_1" });
+		scheduleWorkspaceFavoritesEvent(ctx, {
+			workspaceId,
+			userId: "user_1",
+			resourceType: "page",
+		});
+		await flush();
+
+		const error = { name: "Error", code: "ECONNRESET" };
+		expect(warnings).toEqual([
+			{ workspaceId, type: "task.changed", error },
+			{ workspaceId, error },
+		]);
+	});
+
 	it("keeps personal favorite hints separate from the legacy workspace schema", () => {
 		const event = createWorkspaceFavoritesEvent({
 			workspaceId: "workspace_1",

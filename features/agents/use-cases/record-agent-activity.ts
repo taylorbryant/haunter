@@ -1,4 +1,5 @@
 import "@beignet/core/server-only";
+import { sanitizeError } from "@beignet/core/ports";
 import type { AppRuntimePorts } from "@/app-context";
 import type {
 	AgentActivityResourceType,
@@ -116,7 +117,7 @@ export async function recordMcpConnectionActivity({
 		});
 	} catch (activityError) {
 		ports.logger.error("Could not record remote MCP activity", {
-			error: activityError,
+			error: sanitizeError(activityError),
 			connectionId,
 			capability,
 		});
@@ -161,7 +162,7 @@ export async function recordAgentActivity({
 		});
 	} catch (activityError) {
 		ports.logger.error("Could not record agent activity", {
-			error: activityError,
+			error: sanitizeError(activityError),
 			agentId,
 			capability,
 		});

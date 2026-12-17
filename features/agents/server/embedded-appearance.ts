@@ -1,4 +1,5 @@
 import "@beignet/core/server-only";
+import { sanitizeError } from "@beignet/core/ports";
 import type { AppContext } from "@/app-context";
 import { embeddedAppearanceChanges } from "../channels";
 import type { EmbeddedAppearance } from "../schemas";
@@ -19,7 +20,7 @@ export async function saveEmbeddedAppearance(
 		} catch (error) {
 			ctx.ports.logger.warn(
 				"Failed to broadcast an embedded appearance change",
-				{ error },
+				{ error: sanitizeError(error) },
 			);
 		}
 	});

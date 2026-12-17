@@ -4,7 +4,7 @@ import { createPersistenceReceipt } from "@/features/documents/receipt";
 import type { AppContext } from "@/app-context";
 import { pageDocumentName } from "@/features/documents/model";
 import type { DocumentGrant } from "@/features/documents/ports";
-import { createTenantScope } from "@beignet/core/ports";
+import { createTenantScope, sanitizeError } from "@beignet/core/ports";
 import { canEditContent } from "@/lib/org-roles";
 import { loadPageBody, persistPageBody } from "./persistence";
 import { DocumentRestoredError } from "@/features/documents/restoration";
@@ -140,7 +140,7 @@ export function createDocumentServer(
 				} catch (error) {
 					ctx.ports.logger.warn(
 						"Could not refresh collaborative document changes",
-						{ error, workspaceId },
+						{ error: sanitizeError(error), workspaceId },
 					);
 				}
 			}
