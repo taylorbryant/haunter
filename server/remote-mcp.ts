@@ -20,7 +20,6 @@ import { authorizeEmbeddedWorkspaceUseCase } from "@/features/agents/use-cases/a
 import { appError } from "@/features/shared/errors";
 import { AgentCapabilityError } from "@beignet/core/agent-capabilities";
 import { isAppError } from "@beignet/core/errors";
-import { createZodSchemaConverter } from "@beignet/core/openapi";
 import type { Implementation, McpServer } from "@modelcontextprotocol/server";
 import { APIError } from "better-auth/api";
 import type { JWTPayload } from "jose";
@@ -40,6 +39,7 @@ import {
 	agentCapabilities,
 	agentCapabilityRegistry,
 } from "@/lib/agent-capability-registry";
+import { agentSchemaConverter } from "@/lib/agent-schema-converter";
 import {
 	type AgentCapabilityServer,
 	createHaunterAgentCapabilityExecutor,
@@ -49,8 +49,6 @@ import {
 } from "@/server/agent-capabilities";
 
 export const REMOTE_MCP_SCOPES = ["offline_access", "haunter:mcp"] as const;
-
-const schemaConverter = createZodSchemaConverter();
 
 export type RemoteMcpIdentity = {
 	userId: string;
@@ -390,12 +388,12 @@ export function registerRemoteMcpTools(
 	createMcpAgentCapabilityAdapter({
 		registry: agentCapabilityRegistry,
 		schemaConverter: {
-			...schemaConverter,
+			...agentSchemaConverter,
 			toJSONSchema(schema, options) {
 				// Preserve the dialect advertised to released CLI clients; the
 				// shared converter omits it for embedding schemas in OpenAPI.
 				return {
-					...schemaConverter.toJSONSchema(schema, options),
+					...agentSchemaConverter.toJSONSchema(schema, options),
 					$schema: "https://json-schema.org/draft/2020-12/schema",
 				};
 			},

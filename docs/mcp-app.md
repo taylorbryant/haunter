@@ -15,6 +15,18 @@ from the advertised input schema. Haunter's error override defers to that defaul
 for validation failures. Submitted values, dynamic record keys, and unexpected
 execution errors are not echoed back to the client.
 
+## Agent schemas
+
+Better Auth and MCP share the generated input and output descriptions in
+`lib/agent-schemas.generated.json`. After changing a capability schema or its
+converter, run `bun run generate:agent-schemas` and commit the updated file.
+`bun run check:agent-schemas` compares it with the live registry on every
+production build, including CI.
+
+Execution still uses the live validators and grant checks. MCP converts custom
+output schemas for image and attachment tools separately and keeps the JSON
+Schema dialect expected by released CLI clients.
+
 ## Host integration
 
 The host connects to the [hosted MCP endpoint](deployment.md#hosted-mcp) with a

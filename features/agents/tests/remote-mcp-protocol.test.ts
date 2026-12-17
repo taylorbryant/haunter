@@ -421,6 +421,34 @@ describe("remote MCP protocol", () => {
 		expect(names).not.toContain("delete_task");
 	});
 
+	test("preserves the MCP dialect and advertises only metadata for rendered outputs", async () => {
+		const body = await json(
+			await createHandler("full")(modernRequest("tools/list")),
+		);
+		const tools = body.result?.tools as Array<{
+			name: string;
+			outputSchema: { properties: Record<string, unknown> };
+		}>;
+		const dialect = "https://json-schema.org/draft/2020-12/schema";
+		for (const [name, id, fields] of [
+			["read_page_attachment", "pageId", ["text", "data"]],
+			["read_canvas_image", "canvasId", ["data"]],
+			["preview_canvas", "canvasId", ["image"]],
+		] as const) {
+			const tool = tools.find((item) => item.name === name);
+			expect(tool).toMatchObject({
+				inputSchema: { $schema: dialect },
+				outputSchema: {
+					$schema: dialect,
+					properties: { [id]: { type: "string" } },
+				},
+			});
+			for (const field of fields) {
+				expect(tool?.outputSchema.properties).not.toHaveProperty(field);
+			}
+		}
+	});
+
 	test("advertises titles, bounded status labels, and output schemas without losing integration metadata", async () => {
 		const body = await json(
 			await createHandler("full")(modernRequest("tools/list")),

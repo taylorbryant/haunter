@@ -7,7 +7,9 @@
 	"scripts": {
 		"beignet": "beignet",
 		"dev": "bun run build:mcp-app && next dev",
-		"build": "bun run build:mcp-app && next build",
+		"build": "bun run check:agent-schemas && bun run build:mcp-app && next build",
+		"generate:agent-schemas": "bun --no-env-file scripts/agent-schemas.ts && biome format --write lib/agent-schemas.generated.json",
+		"check:agent-schemas": "bun --no-env-file scripts/agent-schemas.ts --check",
 		"build:mcp-app": "bun scripts/build-mcp-app.ts",
 		"build:canvas-browser": "bun --no-env-file scripts/build-canvas-browser.ts",
 		"verify:canvas-renderer": "bun --no-env-file scripts/verify-canvas-renderer.ts",

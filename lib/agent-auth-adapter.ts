@@ -8,6 +8,7 @@ import type { AgentCapabilityExecutor } from "@beignet/core/agent-capabilities";
 import { APIError } from "better-auth/api";
 import type { AgentPrincipal } from "@/lib/agent-capabilities";
 import { agentCapabilityRegistry } from "@/lib/agent-capability-registry";
+import { agentSchemaConverter } from "@/lib/agent-schema-converter";
 
 export type HaunterAgentCapabilityExecutor = AgentCapabilityExecutor<
 	AgentPrincipal,
@@ -92,6 +93,7 @@ export function createHaunterAgentAuthAdapter(
 ) {
 	return createBetterAuthAgentCapabilityAdapter({
 		registry: agentCapabilityRegistry,
+		schemaConverter: agentSchemaConverter,
 		executor,
 		metadata: agentCapabilityMetadata,
 		principal({ agentSession, arguments: args }) {
