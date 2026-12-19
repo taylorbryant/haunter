@@ -1,3 +1,4 @@
+import { sanitizeError } from "@beignet/core/ports";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -67,7 +68,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 			})),
 		(error) => {
 			ctx.ports.logger.warn("Could not prefetch the workspace switcher", {
-				error,
+				error: sanitizeError(error),
 			});
 			return [];
 		},

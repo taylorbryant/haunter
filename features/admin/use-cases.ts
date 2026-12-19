@@ -1,4 +1,5 @@
 import "@beignet/core/server-only";
+import { sanitizeError } from "@beignet/core/ports";
 import { z } from "zod";
 import { appError } from "@/features/shared/errors";
 import { requireAdmin } from "@/lib/auth";
@@ -50,7 +51,7 @@ export const approveWaitlistUserUseCase = useCase
 			});
 		} catch (error) {
 			ctx.ports.logger.warn("Failed to send waitlist-approval email", {
-				error,
+				error: sanitizeError(error),
 				userId: user.id,
 			});
 		}

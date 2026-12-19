@@ -1,3 +1,4 @@
+import { sanitizeError } from "@beignet/core/ports";
 import { createCanvasSyncServer } from "@/infra/canvases/sync-server";
 import { createCanvasRenderingService } from "@/infra/canvases/rendering-service";
 import { checkDocumentAccess } from "@/infra/documents/access";
@@ -153,7 +154,7 @@ async function stop() {
 		stopping = false;
 		console.error(
 			"Collaboration shutdown failed; retry after storage recovers.",
-			error,
+			sanitizeError(error),
 		);
 	}
 }

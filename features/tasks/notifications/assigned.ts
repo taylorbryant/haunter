@@ -1,5 +1,9 @@
 import type { NotificationPort } from "@beignet/core/notifications";
-import type { BestEffortWorkPort, LoggerPort } from "@beignet/core/ports";
+import {
+	type BestEffortWorkPort,
+	type LoggerPort,
+	sanitizeError,
+} from "@beignet/core/ports";
 import { z } from "zod";
 import {
 	type Notification,
@@ -200,7 +204,7 @@ export function createTaskAssignmentDeliveryPort(dependencies: {
 					dependencies.logger.warn(
 						"Failed to deliver best-effort task assignment notifications",
 						{
-							error,
+							error: sanitizeError(error),
 							notificationIds: items.map((item) => item.id),
 						},
 					);
