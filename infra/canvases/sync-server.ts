@@ -600,6 +600,9 @@ export function createCanvasSyncServer(options: {
 					}),
 				)
 				.catch(() => close(connection));
+			// The transport can read again once this message reaches the room.
+			// Only outgoing acknowledgements need to wait for the SQL commit.
+			return connection.incoming;
 		},
 		close,
 		closeConnections() {

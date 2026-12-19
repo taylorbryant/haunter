@@ -401,9 +401,8 @@ test("canvas grants are resource-bound and revoke access for trashed parents, ex
 test("snapshot recovery creates a separate native room", async () => {
 	const h = await harness();
 	try {
-		const { importRecoveryUseCase } = await import(
-			"@/features/documents/use-cases/import-recovery"
-		);
+		const { importRecoveryUseCase } =
+			await import("@/features/documents/use-cases/import-recovery");
 		const before = (await h.database.repositories.canvases.findById(
 			h.scope,
 			h.canvas.id,
@@ -627,6 +626,44 @@ test("canvas restoration syncs document replacement to two editors without resto
 		await h.stop();
 	}
 });
+
+test("a backed-up canvas socket stops reading until its queue drains while peers keep syncing", async () => {
+	const h = await harness();
+	const gate = Promise.withResolvers<void>();
+	const frames = [1, 2, 3].map((id) => JSON.stringify({ type: "ping", id }));
+	const received: string[] = [];
+	const message = h.engine.message;
+	h.engine.message = (connection, data) => {
+		if (typeof data === "string" && frames.includes(data)) {
+			received.push(data);
+			// Simulate a slow check on one connection, before it enters the room.
+			if (received.length === 1)
+				connection.incoming = connection.incoming.then(() => gate.promise);
+		}
+		return message(connection, data);
+	};
+	const socket = new WebSocket(
+		`ws://127.0.0.1:${h.transport.port}/canvas/${h.canvas.id}?token=${h.tokens.issue(h.grant).token}`,
+	);
+	try {
+		await until(() => socket.readyState === WebSocket.OPEN);
+		socket.send(frames[0]);
+		socket.send(frames[1]);
+		await until(() => received.length === 2);
+		// Send separately so the third frame isn't in Bun's existing read buffer.
+		socket.send(frames[2]);
+		const peer = h.client();
+		await until(() => peer.loaded);
+		expect(received).toEqual(frames.slice(0, 2));
+		gate.resolve();
+		await until(() => received.length === 3);
+		expect(received).toEqual(frames);
+	} finally {
+		gate.resolve();
+		socket.close();
+		await h.stop();
+	}
+}, 15000);
 
 test("durable peer updates are delivered while a newer commit is blocked", async () => {
 	const h = await harness();

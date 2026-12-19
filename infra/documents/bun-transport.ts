@@ -28,7 +28,7 @@ export function listenDocumentServer(
 	return Bun.serve<{
 		request: Request;
 		canvasPrepared?: PreparedCanvasConnection;
-		canvas?: CanvasConnection;
+		canvas?: { connection: CanvasConnection; pending: number };
 		connection?: ReturnType<Hocuspocus["handleConnection"]>;
 	}>({
 		port: options.port,
@@ -105,10 +105,13 @@ export function listenDocumentServer(
 					},
 				};
 				if (socket.data.canvasPrepared && options.canvases) {
-					socket.data.canvas = options.canvases.open(
-						socket.data.canvasPrepared,
-						transport,
-					);
+					socket.data.canvas = {
+						connection: options.canvases.open(
+							socket.data.canvasPrepared,
+							transport,
+						),
+						pending: 0,
+					};
 					return;
 				}
 				socket.data.connection = hocuspocus.handleConnection(
@@ -117,8 +120,25 @@ export function listenDocumentServer(
 				);
 			},
 			message(socket, message) {
-				if (socket.data.canvas) {
-					options.canvases?.message(socket.data.canvas, message);
+				const canvas = socket.data.canvas;
+				if (canvas && options.canvases) {
+					const processed = options.canvases.message(
+						canvas.connection,
+						message,
+					);
+					// A second in-flight message means ingestion is falling behind.
+					// Bun still delivers buffered frames. Drain those before resuming.
+					canvas.pending++;
+					if (canvas.pending === 2) socket.pause();
+					void processed.then(() => {
+						canvas.pending--;
+						if (
+							canvas.pending === 0 &&
+							!canvas.connection.closed &&
+							socket.isPaused
+						)
+							socket.resume();
+					});
 					return;
 				}
 				if (typeof message === "string") {
@@ -129,7 +149,7 @@ export function listenDocumentServer(
 			},
 			close(socket, code, reason) {
 				if (socket.data.canvas) {
-					options.canvases?.close(socket.data.canvas, code, reason);
+					options.canvases?.close(socket.data.canvas.connection, code, reason);
 					return;
 				}
 				socket.data.connection?.handleClose({ code, reason });
