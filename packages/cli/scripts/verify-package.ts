@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { version } from "../package.json";
 import { fixture, PAGE_ID, TASK_ID, CANVAS_ID } from "../tests/helpers";
 
-// Exercise the packed, installed binary under Node, with no Bun runtime dependency.
+const standalone = process.argv.includes("--standalone");
 const root = fileURLToPath(new URL("../", import.meta.url));
 const directory = await mkdtemp(join(tmpdir(), "haunter-package-"));
 const f = await fixture();
@@ -15,6 +15,8 @@ async function run(command: string[], cwd = directory, input?: string) {
 		cwd,
 		env: {
 			...process.env,
+			// The copied executable must work without Node or Bun on PATH.
+			...(standalone ? { PATH: directory } : {}),
 			HAUNTER_CONFIG_DIR: f.directory,
 			HAUNTER_SERVER: f.store.server,
 			HAUNTER_WORKSPACE: "workspace-1",
@@ -31,7 +33,7 @@ async function run(command: string[], cwd = directory, input?: string) {
 	assert.equal(code, 0, `${command.join(" ")} failed:\n${stderr}`);
 	return stdout;
 }
-try {
+async function installPackage() {
 	const packed = JSON.parse(
 		await run(
 			[
@@ -68,56 +70,56 @@ try {
 	]);
 	const bin = join(directory, "node_modules", "haunter", "dist", "index.js");
 	assert.ok((await readFile(bin, "utf8")).startsWith("#!/usr/bin/env node"));
-	assert.equal((await run(["node", bin, "--version"])).trim(), version);
-	assert.ok((await run(["node", bin, "--help"])).includes("capture"));
+	return ["node", bin];
+}
+
+async function copyStandalone() {
+	const name = process.platform === "win32" ? "haunter.exe" : "haunter";
+	const bin = join(directory, name);
+	await copyFile(join(root, "build", name), bin);
+	return [bin];
+}
+
+try {
+	const command = standalone ? await copyStandalone() : await installPackage();
+	const cli = (args: string[], input?: string) =>
+		run([...command, ...args], directory, input);
+	assert.equal((await cli(["--version"])).trim(), version);
+	assert.ok((await cli(["--help"])).includes("capture"));
 	await f.signIn();
 	f.expire();
-	const pages = JSON.parse(await run(["node", bin, "pages", "list", "--json"]));
+	const pages = JSON.parse(await cli(["pages", "list", "--json"]));
 	assert.equal(pages.pages[0].pageId, PAGE_ID);
 	assert.equal(f.refreshes, 1);
 	const page = JSON.parse(
-		await run(
-			["node", bin, "capture", "--title", "Package smoke test", "--json"],
-			directory,
+		await cli(
+			["capture", "--title", "Package smoke test", "--json"],
 			"Hello from stdin.",
 		),
 	);
 	assert.equal(page.pageId, PAGE_ID);
 	assert.equal(f.calls.at(-1)?.arguments.markdown, "Hello from stdin.");
 	assert.equal(
-		JSON.parse(await run(["node", bin, "search", "meeting", "--json"])).items[0]
-			.id,
+		JSON.parse(await cli(["search", "meeting", "--json"])).items[0].id,
 		PAGE_ID,
 	);
 	assert.equal(
-		JSON.parse(await run(["node", bin, "canvases", "list", "--json"]))
-			.canvases[0].canvasId,
+		JSON.parse(await cli(["canvases", "list", "--json"])).canvases[0].canvasId,
 		CANVAS_ID,
 	);
 	assert.equal(
-		JSON.parse(
-			await run(["node", bin, "pages", "rename", PAGE_ID, "Renamed", "--json"]),
-		).title,
+		JSON.parse(await cli(["pages", "rename", PAGE_ID, "Renamed", "--json"]))
+			.title,
 		"Renamed",
 	);
 	assert.equal(
 		JSON.parse(
-			await run([
-				"node",
-				bin,
-				"tasks",
-				"update",
-				TASK_ID,
-				"--due",
-				"2026-12-12",
-				"--json",
-			]),
+			await cli(["tasks", "update", TASK_ID, "--due", "2026-12-12", "--json"]),
 		).dueDate,
 		"2026-12-12",
 	);
 	assert.equal(
-		JSON.parse(await run(["node", bin, "tasks", "reopen", TASK_ID, "--json"]))
-			.completed,
+		JSON.parse(await cli(["tasks", "reopen", TASK_ID, "--json"])).completed,
 		false,
 	);
 	f.setToolPages([
@@ -138,19 +140,18 @@ try {
 		content: [{ type: "text", text: "OK" }],
 		structuredContent: { ok: true },
 	});
-	const tools = JSON.parse(await run(["node", bin, "tools", "list", "--json"]));
+	const tools = JSON.parse(await cli(["tools", "list", "--json"]));
 	assert.equal(tools.tools[0].name, "package_tool");
 	const called = JSON.parse(
-		await run(
-			["node", bin, "tools", "call", "package_tool", "--input", "-", "--json"],
-			directory,
+		await cli(
+			["tools", "call", "package_tool", "--input", "-", "--json"],
 			'{"count":1}',
 		),
 	);
 	assert.deepEqual(called.structuredContent, { ok: true });
 	assert.deepEqual(f.calls.at(-1)?.arguments, { count: 1 });
 	console.log(
-		`Verified haunter@${version}: npm tarball, Node binary, token refresh, page listing, piped capture, search, canvases, page/task updates, and dynamic tools.`,
+		`Verified haunter@${version} (${standalone ? "standalone" : "npm tarball on Node"}) with token refresh, page listing, piped capture, search, canvases, page/task updates, and dynamic tools.`,
 	);
 } finally {
 	await f.close();

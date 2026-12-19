@@ -18,8 +18,9 @@ bun install --cwd packages/cli
 cp .env.example .env.local
 ```
 
-Install both sets of dependencies: the root type check and tests also load the
-standalone CLI package.
+Install both sets of dependencies because the root type check and tests also
+load the CLI package. Use `bun run dev`, `bun run build`, and `bun run start`
+to run Next.js on Bun. The editor preview uses the same runtime.
 
 Keep the root `better-call` pin aligned with the version required by `better-auth`.
 It satisfies `@better-auth/core`'s peer dependency so Bun installs one shared core
@@ -109,8 +110,8 @@ earlier check fails. Next.js also runs TypeScript during the production build.
 CI runs the same commands, alongside production canvas-renderer and packaged-Yjs
 verification.
 
-For CLI changes, also run the standalone package checks and npm package
-verification described in [CLI development and releases](docs/cli.md).
+For CLI changes, verify both the npm package and the standalone executable
+as described in [CLI development and releases](docs/cli.md).
 
 Before opening a pull request, inspect the affected features and registrations:
 
