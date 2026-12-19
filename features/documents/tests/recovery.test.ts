@@ -332,9 +332,8 @@ test("legacy Yjs canvas recovery imports into a separate native room", async () 
 test("reassembles a staged UTF-8 recovery only for its author and clears it on commit", async () => {
 	const f = await documentFixture();
 	try {
-		const { stageRecoveryPartUseCase } = await import(
-			"../use-cases/stage-recovery-part"
-		);
+		const { stageRecoveryPartUseCase } =
+			await import("../use-cases/stage-recovery-part");
 		const file = Buffer.from(
 			JSON.stringify({
 				format: "haunter-draft-recovery",

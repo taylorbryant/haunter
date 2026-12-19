@@ -251,6 +251,7 @@ export function createDocumentServer(
 							: {}),
 					}),
 				);
+				// eslint-disable-next-line preserve-caught-error -- Keep document contents out of protocol errors.
 				throw new Error("Invalid or unsupported document update");
 			}
 		},

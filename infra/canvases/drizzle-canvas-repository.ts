@@ -252,9 +252,8 @@ export function createDrizzleCanvasRepository(
 				createdAt: now,
 				updatedAt: now,
 			};
-			const { createCanvasRoom, projectCanvasRoom } = await import(
-				"@/features/canvases/lib/document"
-			);
+			const { createCanvasRoom, projectCanvasRoom } =
+				await import("@/features/canvases/lib/document");
 			const room = createCanvasRoom({});
 			{
 				const projected = projectCanvasRoom(room);
@@ -297,9 +296,8 @@ export function createDrizzleCanvasRepository(
 			return toCanvas(row);
 		},
 		async initializeSnapshot(scope, id, snapshotJson) {
-			const { createCanvasRoom, projectCanvasRoom } = await import(
-				"@/features/canvases/lib/document"
-			);
+			const { createCanvasRoom, projectCanvasRoom } =
+				await import("@/features/canvases/lib/document");
 			const room = createCanvasRoom(JSON.parse(snapshotJson));
 			// Only used inside the transaction that creates a recovery canvas.
 			return await db.transaction(async (tx) => {

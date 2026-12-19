@@ -44,6 +44,7 @@ export function HelpMarkdown({ children }: { children: string }) {
 											title="Open full-size screenshot in a new tab"
 											style={{ maxWidth: size.width / 2 }}
 										>
+											{/* eslint-disable-next-line @next/next/no-img-element -- Serve the original help screenshot with its intrinsic dimensions. */}
 											<img
 												src={src}
 												alt={typeof alt === "string" ? alt : ""}

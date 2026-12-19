@@ -189,9 +189,7 @@ try {
 	await linkedPages.first().waitFor();
 	assert.equal(await linkedPages.count(), 2);
 
-	await editorFrame
-		.getByRole("button", { name: /Open page history/ })
-		.click();
+	await editorFrame.getByRole("button", { name: /Open page history/ }).click();
 	const history = editorFrame.getByRole("dialog", { name: "Page history" });
 	await history.waitFor();
 	await history.press("Escape");

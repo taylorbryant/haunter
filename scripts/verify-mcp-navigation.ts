@@ -152,8 +152,7 @@ try {
 		(response) =>
 			/^\/api\/workspaces\/[^/]+\/search$/.test(
 				new URL(response.url()).pathname,
-			) &&
-			response.status() === 200,
+			) && response.status() === 200,
 	);
 	await workspace
 		.getByPlaceholder("Search workspace, or > for commands...")

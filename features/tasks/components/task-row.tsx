@@ -110,7 +110,7 @@ export const TaskRow = memo(function TaskRow({
 				<div className="min-w-0 flex-1">
 					{editing ? (
 						<input
-							// biome-ignore lint/a11y/noAutofocus: opened by an explicit tap on the title
+							// eslint-disable-next-line jsx-a11y/no-autofocus -- opened by an explicit tap on the title
 							autoFocus
 							value={draft?.title ?? task.title}
 							aria-label="Task name"
@@ -130,8 +130,8 @@ export const TaskRow = memo(function TaskRow({
 							onBlur={() => void onCommitTitle(task, draft)}
 						/>
 					) : task.sourceBlockId === null &&
-						canEdit &&
-						!isOptimisticTaskId(task.id) ? (
+					  canEdit &&
+					  !isOptimisticTaskId(task.id) ? (
 						<button
 							type="button"
 							className={cn(

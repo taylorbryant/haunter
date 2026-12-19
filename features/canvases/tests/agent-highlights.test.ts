@@ -7,9 +7,8 @@ test("agent outlines follow real tldraw rendering without touching selection, hi
 	installTestDom();
 	const { Editor, createTLStore, defaultShapeUtils, defaultBindingUtils } =
 		await import("tldraw");
-	const { AgentHighlightOverlayUtil, setAgentHighlights } = await import(
-		"../client/agent-highlights"
-	);
+	const { AgentHighlightOverlayUtil, setAgentHighlights } =
+		await import("../client/agent-highlights");
 	const store = createTLStore({
 		shapeUtils: defaultShapeUtils,
 		bindingUtils: defaultBindingUtils,

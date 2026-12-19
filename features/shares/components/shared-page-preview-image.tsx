@@ -25,7 +25,7 @@ export function SharedPagePreviewImage({ page }: { page: SharedPage }) {
 			<div
 				style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 28 }}
 			>
-				{/* biome-ignore lint/performance/noImgElement: next/og image markup */}
+				{/* eslint-disable-next-line @next/next/no-img-element -- next/og image markup */}
 				<img
 					src={ghostSvgDataUri(32, "#f8f8f2")}
 					width={32}

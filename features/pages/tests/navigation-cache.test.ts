@@ -475,9 +475,8 @@ describe("page navigation cache", () => {
 
 for (const outcome of ["success", "failure"] as const) {
 	it(`shared favorite ${outcome} stays in its original workspace after switching`, async () => {
-		const { optimisticPageFavoriteMutationOptions } = await import(
-			"../client/use-page-favorite"
-		);
+		const { optimisticPageFavoriteMutationOptions } =
+			await import("../client/use-page-favorite");
 		const { queryClient, queryKey } = setup();
 		const item = page(1);
 		queryClient.setQueryData(listPagesQueryOptions(item.workspaceId).queryKey, {

@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { apiClient } from "@/client";
 import { downloadRecoveryDrafts } from "@/client/draft-export";
 import { useDurableDraftStorage } from "@/client/durable-draft-storage-provider";
@@ -63,7 +63,6 @@ import {
 	getPageQueryOptions,
 	reconcileCreatedPage,
 	invalidateBacklinks,
-	invalidatePages,
 	listPagesQueryOptions,
 } from "@/features/pages/client/queries";
 import {
@@ -74,7 +73,6 @@ import { uploadPageAttachment } from "@/features/pages/client/upload";
 import { createPage } from "@/features/pages/contracts";
 import { normalizeCodeBlockLanguages } from "@/features/pages/lib/code-block-language";
 import { MERMAID_EXAMPLE } from "@/features/pages/lib/mermaid";
-import { createSubpageLinkBlock } from "@/features/pages/lib/subpage-link-block";
 import type { BlockJson, PageMeta } from "@/features/pages/schemas";
 import { invalidateTasksWhenIdle } from "@/features/tasks/client/queries";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -434,8 +432,9 @@ function CollaborativePageBody(
 			return saved;
 		});
 	}, [session, props.pageId, queryClient]);
+	const { onSaveStateChange } = props;
 	useEffect(() => {
-		props.onSaveStateChange?.(
+		onSaveStateChange?.(
 			snapshot.error
 				? "error"
 				: snapshot.initializing
@@ -449,7 +448,7 @@ function CollaborativePageBody(
 								: "pending",
 		);
 	}, [
-		props.onSaveStateChange,
+		onSaveStateChange,
 		snapshot.error,
 		snapshot.initializing,
 		snapshot.saved,
@@ -458,11 +457,11 @@ function CollaborativePageBody(
 	]);
 	useEffect(() => {
 		if (!snapshot.tasksRevision) return;
-		invalidateTasksWhenIdle(queryClient);
+		void invalidateTasksWhenIdle(queryClient);
 	}, [snapshot.tasksRevision, queryClient]);
 	useEffect(() => {
 		if (!snapshot.linksRevision) return;
-		invalidateBacklinks(queryClient);
+		void invalidateBacklinks(queryClient);
 	}, [snapshot.linksRevision, queryClient]);
 	return (
 		<>

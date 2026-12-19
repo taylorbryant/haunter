@@ -456,7 +456,7 @@ export function AgentsPanel() {
 						</Button>
 					</div>
 				) : query.data.hosts.length === 0 &&
-					query.data.mcpConnections.length === 0 ? (
+				  query.data.mcpConnections.length === 0 ? (
 					<div className="rounded-md border border-dashed p-4">
 						<p className="text-muted-foreground text-sm">
 							No clients connected yet.

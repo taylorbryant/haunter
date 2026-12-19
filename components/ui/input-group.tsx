@@ -48,6 +48,7 @@ function InputGroupAddon({
 	...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
 	return (
+		// eslint-disable-next-line jsx-a11y/click-events-have-key-events -- Clicking the addon forwards focus to the keyboard-accessible input.
 		<div
 			role="group"
 			data-slot="input-group-addon"

@@ -381,8 +381,10 @@ function WorkspaceDocument({
 		...getCanvasMetadataQueryOptions(canvasId ?? ""),
 		enabled: enabled && !!canvasId,
 	});
-	const createPage = useMutation(createPageMutationOptions());
-	const createCanvas = useMutation(createCanvasMutationOptions());
+	const { mutateAsync: createPage } = useMutation(createPageMutationOptions());
+	const { mutateAsync: createCanvas } = useMutation(
+		createCanvasMutationOptions(),
+	);
 	const registry = useDraftRegistry();
 	const [selection, setSelection] = useState<CurrentPageContext["selection"]>();
 	const [inlineCanvas, setInlineCanvas] =
@@ -502,9 +504,9 @@ function WorkspaceDocument({
 										)
 										? "unavailable"
 										: currentTasks?.lists.length &&
-												currentTasks.lists.every(
+											  currentTasks.lists.every(
 													(list) => list.status === "ready",
-												)
+											  )
 											? "ready"
 											: "opening"
 									: status,
@@ -553,7 +555,7 @@ function WorkspaceDocument({
 				send(readBridge(), { type: "haunter/workspace/open-web", path }),
 			async createItem(action: "create-page" | "create-canvas") {
 				if (action === "create-page") {
-					const created = await createPage.mutateAsync({
+					const created = await createPage({
 						body: {
 							workspaceId,
 							title: "Untitled",
@@ -568,7 +570,7 @@ function WorkspaceDocument({
 					]);
 					return { id: created.id };
 				}
-				const created = await createCanvas.mutateAsync({
+				const created = await createCanvas({
 					body: {
 						workspaceId,
 						title: "Untitled",
@@ -586,8 +588,8 @@ function WorkspaceDocument({
 			pages.data,
 			navigate,
 			path,
-			createPage.mutateAsync,
-			createCanvas.mutateAsync,
+			createPage,
+			createCanvas,
 			pageId,
 			queryClient,
 			taskSelectionChanged,

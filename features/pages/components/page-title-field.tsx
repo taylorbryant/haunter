@@ -182,6 +182,7 @@ function EditablePageTitleField({
 			queueMicrotask(() => {
 				if (lifecycleGeneration.current !== generation) return;
 				void controller.flushServer().finally(() => {
+					// eslint-disable-next-line react-hooks/exhaustive-deps -- Recheck after the flush in case the field remounted.
 					if (lifecycleGeneration.current === generation) controller.stop();
 				});
 			});

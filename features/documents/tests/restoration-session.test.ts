@@ -10,7 +10,7 @@ import {
 	listenDocumentServer,
 	stopDocumentServer,
 } from "@/infra/documents/bun-transport";
-import { projectPageBody, seedPageBody } from "@/infra/documents/codec";
+import { seedPageBody } from "@/infra/documents/codec";
 import { createDocumentServer } from "@/infra/documents/hocuspocus";
 import { createDocumentSessionTokens } from "@/infra/documents/session-token";
 import {

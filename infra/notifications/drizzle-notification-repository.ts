@@ -18,7 +18,6 @@ import {
 	sql,
 } from "drizzle-orm";
 import type {
-	NotificationCursor,
 	NotificationRepository,
 	OverdueTaskCandidate,
 	StoredPushSubscription,

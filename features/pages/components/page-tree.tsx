@@ -282,8 +282,8 @@ export function PageTree({
 			: null,
 	);
 
-	const pages = pagesQuery.data?.items ?? [];
-	const index = useMemo(() => buildPageTreeIndex(pages), [pages]);
+	const pages = pagesQuery.data?.items;
+	const index = useMemo(() => buildPageTreeIndex(pages ?? []), [pages]);
 	const { tree, nodesById } = index;
 	const rename = usePageTreeRename({ workspaceId, nodesById });
 	const move = usePageTreeMove({

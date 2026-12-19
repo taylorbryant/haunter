@@ -13,9 +13,8 @@ afterEach(async () => {
 });
 
 test("canvas feedback announces active, completed, and failed states and clears", async () => {
-	const { CanvasAgentPresence } = await import(
-		"../components/canvas-agent-activity"
-	);
+	const { CanvasAgentPresence } =
+		await import("../components/canvas-agent-activity");
 	const view = render(<CanvasAgentPresence agents={[canvasActivity()]} />);
 	expect(view.getByRole("status").textContent).toContain(
 		"Codex · TaylorUpdating canvas",

@@ -40,15 +40,13 @@ export function decodeFileBase64(
 export async function normalizeAgentImage(bytes: Uint8Array) {
 	// Exclude SVG and other active/external formats before invoking a decoder.
 	const b = Buffer.from(bytes);
-	if (
-		!(
-			b.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ||
-			b.subarray(0, 3).toString("hex") === "ffd8ff" ||
-			/^GIF8[79]a$/.test(b.subarray(0, 6).toString()) ||
-			(b.subarray(0, 4).toString() === "RIFF" &&
-				b.subarray(8, 12).toString() === "WEBP")
-		)
-	)
+	if (!(
+		b.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ||
+		b.subarray(0, 3).toString("hex") === "ffd8ff" ||
+		/^GIF8[79]a$/.test(b.subarray(0, 6).toString()) ||
+		(b.subarray(0, 4).toString() === "RIFF" &&
+			b.subarray(8, 12).toString() === "WEBP")
+	))
 		return invalid("Use a PNG, JPEG, GIF or WebP image.");
 	// sharp loads libvips natively. Import it on first use so the API, auth and
 	// page functions that never decode images do not pay for it at cold start.

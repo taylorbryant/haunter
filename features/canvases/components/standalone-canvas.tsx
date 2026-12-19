@@ -28,7 +28,7 @@ const CanvasSurface = dynamic(
 export function StandaloneCanvas({ canvasId }: { canvasId: string }) {
 	const queryClient = useQueryClient();
 	const canvasQuery = useQuery(getCanvasMetadataQueryOptions(canvasId));
-	const recordViewMutation = useMutation({
+	const { mutateAsync: recordCanvasView } = useMutation({
 		...recordCanvasViewMutationOptions(),
 		meta: { errorMode: "silent" },
 	});
@@ -42,8 +42,7 @@ export function StandaloneCanvas({ canvasId }: { canvasId: string }) {
 		const canvas = canvasQuery.data;
 		if (!canvas || recordedViewCanvasIdRef.current === canvas.id) return;
 		recordedViewCanvasIdRef.current = canvas.id;
-		void recordViewMutation
-			.mutateAsync({ path: { id: canvas.id }, body: {} })
+		void recordCanvasView({ path: { id: canvas.id }, body: {} })
 			.then(({ lastViewedAt }) =>
 				syncRecordedCanvasViewInNavigationCache(
 					queryClient,
@@ -57,7 +56,7 @@ export function StandaloneCanvas({ canvasId }: { canvasId: string }) {
 					recordedViewCanvasIdRef.current = null;
 				}
 			});
-	}, [canvasQuery.data, queryClient, recordViewMutation.mutateAsync]);
+	}, [canvasQuery.data, queryClient, recordCanvasView]);
 
 	if (canvasQuery.isPending) {
 		return (

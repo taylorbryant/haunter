@@ -13,23 +13,23 @@ const setActive = mock(
 	}): Promise<{ error: null | { message: string } }> => ({ error: null }),
 );
 const reportError = mock(() => {});
-mock.module("@/client/use-draft-safe-router", () => ({
+await mock.module("@/client/use-draft-safe-router", () => ({
 	useDraftSafeRouter: () => ({ refresh }),
 }));
-mock.module("@/components/session-recovery-provider", () => ({
+await mock.module("@/components/session-recovery-provider", () => ({
 	useProtectedRequestsEnabled: () => !blocked,
 }));
-mock.module("@/components/app-session-provider", () => ({
+await mock.module("@/components/app-session-provider", () => ({
 	useAppSession: () => ({ user: { id: "user" }, activeWorkspaceId: activeId }),
 }));
-mock.module("@/client/auth-client", () => ({
+await mock.module("@/client/auth-client", () => ({
 	authClient: { organization: { setActive } },
 }));
-mock.module("@/client/error-feedback", () => ({
+await mock.module("@/client/error-feedback", () => ({
 	authErrorMessage: (error: { message: string }) => error.message,
 	reportUserError: reportError,
 }));
-mock.module("@/client/session-recovery", () => ({
+await mock.module("@/client/session-recovery", () => ({
 	getBrowserSessionRecovery: () => ({
 		get epoch() {
 			return epoch;
@@ -40,9 +40,8 @@ mock.module("@/client/session-recovery", () => ({
 let useWorkspaceRouteSync: typeof import("../client/use-workspace-route-sync").useWorkspaceRouteSync;
 beforeAll(async () => {
 	installTestDom();
-	({ useWorkspaceRouteSync } = await import(
-		"../client/use-workspace-route-sync"
-	));
+	({ useWorkspaceRouteSync } =
+		await import("../client/use-workspace-route-sync"));
 });
 afterEach(() => {
 	cleanup();

@@ -45,7 +45,7 @@ import { useEmbeddedAppearance } from "../client/embedded-appearance";
 import { updateMcpSettingsUseCase } from "../use-cases/mcp-settings";
 
 // Embedded navigation must take precedence over the unchanged Next route.
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	useParams: () => ({ pageId: "old-next-route-page" }),
 	useRouter: () => ({ replace: mock(), push: mock(), prefetch: mock() }),
 }));
@@ -59,9 +59,8 @@ const previousLiveUpdates = process.env.NEXT_PUBLIC_LIVE_UPDATES;
 beforeAll(async () => {
 	installTestDom();
 	process.env.NEXT_PUBLIC_LIVE_UPDATES = "true";
-	({ WorkspaceEventSubscriber: Subscriber } = await import(
-		"@/features/collab/client/workspace-events"
-	));
+	({ WorkspaceEventSubscriber: Subscriber } =
+		await import("@/features/collab/client/workspace-events"));
 });
 afterAll(async () => {
 	if (previousLiveUpdates === undefined)

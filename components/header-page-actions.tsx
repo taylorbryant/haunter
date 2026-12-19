@@ -104,7 +104,7 @@ export function HeaderPageActions({
 	const currentPathnameRef = useRef(pathname);
 	currentPathnameRef.current = pathname;
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: close page-scoped dialogs whenever the route identity changes
+	// Close page dialogs when the route changes.
 	useEffect(() => {
 		setSharePageId(null);
 		setTrashTarget(null);

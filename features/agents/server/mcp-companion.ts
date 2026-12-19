@@ -279,6 +279,7 @@ export function registerMcpCompanion(
 					],
 				};
 			} catch (error) {
+				// eslint-disable-next-line preserve-caught-error -- Only expose the sanitized MCP error.
 				throw new Error(input.errorMessage(error));
 			}
 		},

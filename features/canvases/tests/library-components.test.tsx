@@ -12,9 +12,8 @@ afterEach(async () => {
 
 test("library items render every wireframe preview and insert the selected item", async () => {
 	const user = userEvent.setup({ document });
-	const { LibraryItemButton } = await import(
-		"@/features/canvases/components/canvas-library"
-	);
+	const { LibraryItemButton } =
+		await import("@/features/canvases/components/canvas-library");
 	const selected: string[] = [];
 	const wireframes = CANVAS_LIBRARY_ITEMS.filter(
 		(item) => item.kind === "component" && item.category === "wireframes",
@@ -50,9 +49,8 @@ test("library items render every wireframe preview and insert the selected item"
 });
 
 test("library interaction boundary claims pointer and touch input", async () => {
-	const { CanvasLibraryInteractionBoundary } = await import(
-		"@/features/canvases/components/canvas-library"
-	);
+	const { CanvasLibraryInteractionBoundary } =
+		await import("@/features/canvases/components/canvas-library");
 	let interactions = 0;
 	const view = render(
 		<CanvasLibraryInteractionBoundary

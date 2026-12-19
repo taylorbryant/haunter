@@ -4,9 +4,7 @@ export type AgentPermissionProfile =
 	(typeof AGENT_PERMISSION_PROFILE_IDS)[number];
 
 export type AgentHostPermissionState =
-	| "ask"
-	| AgentPermissionProfile
-	| "custom";
+	"ask" | AgentPermissionProfile | "custom";
 
 const VIEW_CAPABILITIES = [
 	"list_canvases",

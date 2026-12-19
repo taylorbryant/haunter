@@ -14,8 +14,7 @@ function base64url(bytes: Uint8Array) {
 /** Lives only in this iframe's memory. Never exposes a verifier to the host. */
 export function createEmbeddedEditorAuth(workspaceId?: string) {
 	let credential:
-		| { token: string; identity: EmbeddedEditorIdentity }
-		| undefined;
+		{ token: string; identity: EmbeddedEditorIdentity } | undefined;
 	let flight: Promise<EmbeddedEditorIdentity> | undefined;
 	let originalIdentity: EmbeddedEditorIdentity | undefined;
 	async function renew() {

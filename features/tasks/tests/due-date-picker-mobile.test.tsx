@@ -13,9 +13,8 @@ afterEach(async () => {
 });
 
 test("mobile scheduling shows presets first and applies the draft when done", async () => {
-	const { MobileDueDatePickerFields } = await import(
-		"@/components/due-date-picker-mobile-fields"
-	);
+	const { MobileDueDatePickerFields } =
+		await import("@/components/due-date-picker-mobile-fields");
 	const user = userEvent.setup({ document });
 	const changes: DueDateValue[] = [];
 	function Harness() {

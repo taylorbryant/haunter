@@ -26,8 +26,7 @@ type AcceptWorkspaceInvitationDependencies = {
 };
 
 export type AcceptWorkspaceInvitationResult =
-	| { ok: true; organizationId: string }
-	| { ok: false; error: string };
+	{ ok: true; organizationId: string } | { ok: false; error: string };
 
 export async function acceptWorkspaceInvitation(
 	input: {

@@ -21,7 +21,6 @@ import type {
 } from "@/features/pages/ports";
 import type { BlockJson, Page, PageMeta } from "@/features/pages/schemas";
 import { PageContentSchema } from "@/features/pages/schemas";
-import { appError } from "@/features/shared/errors";
 import * as schema from "@/infra/db/schema";
 import { assertPageInScope } from "@/infra/db/tenant-scope";
 import { createDrizzleDocumentRepository } from "@/infra/documents/drizzle-document-repository";
@@ -229,9 +228,8 @@ export function createDrizzlePageRepository(
 			return row?.position ?? 0;
 		},
 		async create(scope, input: NewPage) {
-			const { seedPageBody, projectPageBody } = await import(
-				"@/infra/documents/codec"
-			);
+			const { seedPageBody, projectPageBody } =
+				await import("@/infra/documents/codec");
 			const doc = seedPageBody(
 				PageContentSchema.parse(input.initialContent ?? []),
 			);

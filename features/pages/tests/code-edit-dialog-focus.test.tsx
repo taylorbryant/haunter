@@ -11,9 +11,8 @@ let DialogTitle: typeof import("@/components/ui/dialog").DialogTitle;
 beforeAll(async () => {
 	installTestDom();
 	({ CodeEditDialog } = await import("../components/editor/code-edit-dialog"));
-	({ Dialog, DialogContent, DialogTitle } = await import(
-		"@/components/ui/dialog"
-	));
+	({ Dialog, DialogContent, DialogTitle } =
+		await import("@/components/ui/dialog"));
 });
 afterEach(cleanup);
 afterAll(uninstallTestDom);

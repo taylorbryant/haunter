@@ -131,9 +131,9 @@ test("collaborative assignments create durable notifications once, suppress know
 			baseRevision: 2,
 		});
 		expect(offline.assignmentNotifications).toHaveLength(0);
-		expect(await f.database.db.select().from(schema.notifications)).toHaveLength(
-			1,
-		);
+		expect(
+			await f.database.db.select().from(schema.notifications),
+		).toHaveLength(1);
 	} finally {
 		doc.destroy();
 		await f.database.close();
@@ -170,9 +170,9 @@ test("offline task creation and self-assignment persist without notifying the cr
 		expect(tasks).toHaveLength(2);
 		expect(tasks.every((task) => task.assigneeId === f.userId)).toBe(true);
 		expect(result.assignmentNotifications).toHaveLength(0);
-		expect(await f.database.db.select().from(schema.notifications)).toHaveLength(
-			0,
-		);
+		expect(
+			await f.database.db.select().from(schema.notifications),
+		).toHaveLength(0);
 	} finally {
 		doc.destroy();
 		await f.database.close();

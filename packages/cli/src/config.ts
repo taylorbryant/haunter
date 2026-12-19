@@ -105,6 +105,7 @@ export class ProfileStore {
 			if (!isFileError(error, "EEXIST")) throw error;
 			throw new Error(
 				`Another Haunter command is using this server. Wait for it to finish. If it was interrupted, remove ${lockPath} before retrying.`,
+				{ cause: error },
 			);
 		}
 		return () =>

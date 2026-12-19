@@ -7,7 +7,7 @@ import { tableCellRows } from "@/features/content/table-content";
 beforeAll(async () => {
 	installTestDom();
 	const view = await import("prosemirror-view");
-	mock.module("@tiptap/pm/view", () => view);
+	await mock.module("@tiptap/pm/view", () => view);
 });
 afterAll(uninstallTestDom);
 
@@ -45,13 +45,11 @@ test("native editor receives table edits and can keep typing with styles, widths
 	const { BlockNoteEditor } = await import("@blocknote/core");
 	const { withCollaboration } = await import("@blocknote/core/yjs");
 	const { serverPageSchema } = await import("@/infra/documents/page-schema");
-	const { seedPageBody, projectPageBody } = await import(
-		"@/infra/documents/codec"
-	);
+	const { seedPageBody, projectPageBody } =
+		await import("@/infra/documents/codec");
 	const { editDocumentBlocks } = await import("@/infra/documents/block-edits");
-	const { validateDocumentState } = await import(
-		"@/infra/documents/validate-update"
-	);
+	const { validateDocumentState } =
+		await import("@/infra/documents/validate-update");
 	const server = seedPageBody([tableBlock()]);
 	const client = new Y.Doc();
 	Y.applyUpdate(client, Y.encodeStateAsUpdate(server));
@@ -146,13 +144,11 @@ test("native editor receives table edits and can keep typing with styles, widths
 });
 
 test("targeted table edits preserve concurrent typing in the same cell and in another row", async () => {
-	const { seedPageBody, projectPageBody } = await import(
-		"@/infra/documents/codec"
-	);
+	const { seedPageBody, projectPageBody } =
+		await import("@/infra/documents/codec");
 	const { editDocumentBlocks } = await import("@/infra/documents/block-edits");
-	const { validateDocumentState } = await import(
-		"@/infra/documents/validate-update"
-	);
+	const { validateDocumentState } =
+		await import("@/infra/documents/validate-update");
 	const server = seedPageBody([tableBlock()]);
 	const client = new Y.Doc();
 	Y.applyUpdate(client, Y.encodeStateAsUpdate(server));

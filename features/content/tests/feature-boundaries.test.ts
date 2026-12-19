@@ -35,6 +35,8 @@ describe("page/task domain boundaries", () => {
 			"pages/agent-capabilities.ts":
 				'import { updateTask } from "@/features/tasks/use-cases/update-task";',
 			"pages/lib/legacy.ts": 'require("../../tasks/schemas");',
+			"pages/lib/nested/reexport.tsx":
+				'export type { Task } from "@/features/tasks/schemas";\nexport { taskSchema } from "@/features/tasks/schemas";',
 			"tasks/use-cases/update-task.ts":
 				'import { pagePolicy } from "../../pages/policy";',
 		});
@@ -42,6 +44,7 @@ describe("page/task domain boundaries", () => {
 		expect(await findPageTaskDomainBoundaryViolations(root)).toEqual([
 			"pages/agent-capabilities.ts:1 imports runtime code from features/tasks",
 			"pages/lib/legacy.ts:1 imports runtime code from features/tasks",
+			"pages/lib/nested/reexport.tsx:2 imports runtime code from features/tasks",
 			"tasks/use-cases/update-task.ts:1 imports runtime code from features/pages",
 		]);
 	});

@@ -21,7 +21,7 @@ export function usePageRecoveries(options: PageRecoveryIdentity | null) {
 		copies: LocalRecoveryCopy[];
 		error: string | null;
 	}>({ key: null, copies: [], error: null });
-	// biome-ignore lint/correctness/useExhaustiveDependencies: retry explicitly recreates a failed live-query subscription
+	// Retry by recreating the failed live-query subscription.
 	useEffect(() => {
 		if (!key) return;
 		const cache: RecoveryReadCache = new Map();

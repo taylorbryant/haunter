@@ -28,6 +28,9 @@ transaction before releasing protocol acknowledgements. Browser commits of one
 canvas are spaced at least 100 ms apart (the first change after a quiet period
 commits immediately), so a continuous edit stream coalesces into fewer writes and
 acknowledgements wait for the next commit rather than for a write per change.
+If canvas messages arrive faster than the worker can process them, it pauses
+reads from that socket until the pending messages have been processed. Other
+clients can keep sending edits, and the worker can still send acknowledgements.
 Page save receipts likewise confirm a durable database commit. Seeing a change
 in another tab does not by itself prove that it has been saved to the database.
 

@@ -132,23 +132,19 @@ test.each([
 					}),
 				]);
 			// Membership elsewhere still cannot expand this workspace credential.
-			await f.database.db
-				.insert(schema.organization)
-				.values({
-					id: "other",
-					name: "Other",
-					slug: "other",
-					createdAt: new Date(),
-				});
-			await f.database.db
-				.insert(schema.member)
-				.values({
-					id: "foreign-member",
-					organizationId: "other",
-					userId: f.userId,
-					role: "owner",
-					createdAt: new Date(),
-				});
+			await f.database.db.insert(schema.organization).values({
+				id: "other",
+				name: "Other",
+				slug: "other",
+				createdAt: new Date(),
+			});
+			await f.database.db.insert(schema.member).values({
+				id: "foreign-member",
+				organizationId: "other",
+				userId: f.userId,
+				role: "owner",
+				createdAt: new Date(),
+			});
 			const foreign = await f.ctx.ports.tasks.create(
 				createTenantScope({ id: "other" }),
 				{

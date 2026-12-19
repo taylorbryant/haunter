@@ -110,6 +110,7 @@ function CanvasBlockView({ canvasId }: { canvasId: string }) {
 		const overlay = overlayRef.current;
 		if (!overlay) return;
 		const modalOverlay: HTMLElement = overlay;
+		const trigger = headerButtonRef.current;
 		const bodyOverflow = document.body.style.overflow;
 		const appMain = modalOverlay.closest("main");
 		const mainZIndex = appMain?.style.zIndex ?? "";
@@ -157,7 +158,7 @@ function CanvasBlockView({ canvasId }: { canvasId: string }) {
 			document.removeEventListener("keydown", handleKeyDown);
 			document.body.style.overflow = bodyOverflow;
 			if (appMain instanceof HTMLElement) appMain.style.zIndex = mainZIndex;
-			headerButtonRef.current?.focus();
+			trigger?.focus();
 		};
 	}, [expanded]);
 
@@ -234,8 +235,7 @@ export const canvasBlockSpec = createReactBlockSpec(
 				// place a caret (which on iOS pops the keyboard). Keyboard events
 				// intentionally keep bubbling because tldraw registers its action
 				// shortcuts (delete, undo, tools, and so on) on document.body.
-				// biome-ignore lint/a11y/useKeyWithClickEvents: click only shields ProseMirror; keyboard events must reach tldraw's body-level shortcuts
-				// biome-ignore lint/a11y/noStaticElementInteractions: handlers only shield ProseMirror; all interaction lives in the embedded tldraw canvas
+				// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- The embedded canvas owns these events.
 				<div
 					className="my-2 h-[480px] w-full overflow-visible rounded-lg border"
 					contentEditable={false}

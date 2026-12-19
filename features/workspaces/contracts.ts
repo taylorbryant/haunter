@@ -1,5 +1,4 @@
 import { defineContractGroup } from "@beignet/core/contracts";
-import { z } from "zod";
 import { errors } from "@/features/shared/errors";
 import { ErrorResponseSchema } from "@/features/shared/schemas";
 import {

@@ -168,15 +168,16 @@ export function createCanvasSyncServer(options: {
 			})
 			.catch(async (error) => {
 				// Intentional resource deletion must not leave a permanently dirty
-				// room blocking health checks or graceful shutdown. A failed lookup
-				// is never evidence of deletion: preserve the room on storage errors.
+				// room blocking health checks or graceful shutdown.
 				let deleted = false;
 				try {
 					deleted = !(await entry.ctx.ports.canvases.findSyncRoom(
 						createTenantScope({ id: entry.grant.workspaceId }),
 						entry.grant.pageId,
 					));
-				} catch {}
+				} catch {
+					// A failed lookup cannot confirm deletion.
+				}
 				if (deleted) {
 					entry.deleted = true;
 					for (const connection of [...connections])
@@ -599,6 +600,9 @@ export function createCanvasSyncServer(options: {
 					}),
 				)
 				.catch(() => close(connection));
+			// The transport can read again once this message reaches the room.
+			// Only outgoing acknowledgements need to wait for the SQL commit.
+			return connection.incoming;
 		},
 		close,
 		closeConnections() {

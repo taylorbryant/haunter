@@ -117,7 +117,7 @@ export function TaskViewProvider({
 					saveStatus: values.some((value) => value.saveStatus === "unsaved")
 						? "unsaved"
 						: !values.length ||
-								values.some((value) => value.list.status !== "ready")
+							  values.some((value) => value.list.status !== "ready")
 							? "unknown"
 							: "saved",
 				}),

@@ -30,7 +30,7 @@ export function PageEditor({
 	pageId: string;
 	embedded?: boolean;
 }) {
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each page navigation starts a new measurement
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- Each page navigation starts a new measurement.
 	const measurement = useMemo(() => beginEditorMeasurement(), [pageId]);
 	const queryClient = useQueryClient();
 	const refetchOptions = useTaskRefetchOptions();
@@ -39,7 +39,7 @@ export function PageEditor({
 		...refetchOptions,
 		refetchOnMount: false,
 	});
-	const recordViewMutation = useMutation({
+	const { mutateAsync: recordPageView } = useMutation({
 		...recordPageViewMutationOptions(),
 		meta: { errorMode: "silent" },
 	});
@@ -57,7 +57,6 @@ export function PageEditor({
 	const [editorFocusRequest, setEditorFocusRequest] = useState(0);
 	const recordedViewPageIdRef = useRef<string | null>(null);
 	// Reset the shared header state when navigating between pages.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: page navigation owns this reset
 	useEffect(() => {
 		setPageSaveState("saved");
 	}, [pageId]);
@@ -66,8 +65,7 @@ export function PageEditor({
 		const page = pageQuery.data;
 		if (!page || recordedViewPageIdRef.current === page.id) return;
 		recordedViewPageIdRef.current = page.id;
-		void recordViewMutation
-			.mutateAsync({ path: { id: page.id }, body: {} })
+		void recordPageView({ path: { id: page.id }, body: {} })
 			.then(({ lastViewedAt }) =>
 				syncRecordedPageViewInNavigationCache(
 					queryClient,
@@ -83,7 +81,7 @@ export function PageEditor({
 					recordedViewPageIdRef.current = null;
 				}
 			});
-	}, [pageQuery.data, queryClient, recordViewMutation.mutateAsync]);
+	}, [pageQuery.data, queryClient, recordPageView]);
 
 	if (pageQuery.isPending) {
 		return <PageEditorSkeleton />;

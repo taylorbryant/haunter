@@ -78,8 +78,8 @@ export function SearchCommandDialog({
 	const recentPages = !term
 		? recents
 		: term.length >= 2 &&
-				(kind === "all" || kind === "page") &&
-				(!searchingCurrentTerm || (!search.data && !search.isError))
+			  (kind === "all" || kind === "page") &&
+			  (!searchingCurrentTerm || (!search.data && !search.isError))
 			? recents.filter((page) =>
 					(page.title || "Untitled").toLowerCase().includes(term.toLowerCase()),
 				)

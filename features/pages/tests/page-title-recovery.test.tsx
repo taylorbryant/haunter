@@ -37,15 +37,15 @@ const titleUpdates: Array<{
 	body: { title: string; baseTitle?: string };
 }> = [];
 
-mock.module("next/dynamic", () => ({
+await mock.module("next/dynamic", () => ({
 	default: () => () => null,
 }));
 
-mock.module("@/features/tasks/client/use-task-refetch-options", () => ({
+await mock.module("@/features/tasks/client/use-task-refetch-options", () => ({
 	useTaskRefetchOptions: () => ({}),
 }));
 
-mock.module("@tanstack/react-query", () => ({
+await mock.module("@tanstack/react-query", () => ({
 	useQueryClient: () => ({}),
 	useQuery: () => ({ data: page, isPending: false }),
 	useMutation: (options: { testKind?: string }) =>
@@ -69,7 +69,7 @@ mock.module("@tanstack/react-query", () => ({
 				},
 }));
 
-mock.module("@/components/app-session-provider", () => ({
+await mock.module("@/components/app-session-provider", () => ({
 	useCurrentUser: () => ({
 		id: "user_1",
 		name: "Taylor",
@@ -78,11 +78,11 @@ mock.module("@/components/app-session-provider", () => ({
 	}),
 }));
 
-mock.module("@/features/members/client/use-workspace-role", () => ({
+await mock.module("@/features/members/client/use-workspace-role", () => ({
 	useCanEditWorkspace: () => true,
 }));
 
-mock.module("@/features/pages/client/queries", () => ({
+await mock.module("@/features/pages/client/queries", () => ({
 	getEditorPageQueryOptions: () => ({}),
 	invalidatePage: () => Promise.resolve(),
 	invalidatePages: () => Promise.resolve(),
@@ -118,17 +118,17 @@ const storage: DurableDraftStorage<string> = {
 	},
 };
 
-mock.module("../components/editor/haunter-editor", () => ({
+await mock.module("../components/editor/haunter-editor", () => ({
 	default: () => null,
 }));
-mock.module("@/features/documents/client/session", () => ({
+await mock.module("@/features/documents/client/session", () => ({
 	acquirePageDocument: () => ({ release() {} }),
 }));
-mock.module("../components/backlinks", () => ({ Backlinks: () => null }));
-mock.module("../components/page-icon-picker", () => ({
+await mock.module("../components/backlinks", () => ({ Backlinks: () => null }));
+await mock.module("../components/page-icon-picker", () => ({
 	PageIconButton: () => null,
 }));
-mock.module("../components/page-editor-skeleton", () => ({
+await mock.module("../components/page-editor-skeleton", () => ({
 	EditorBodySkeleton: () => null,
 	PageEditorSkeleton: () => null,
 }));

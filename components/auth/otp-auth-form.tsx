@@ -78,8 +78,7 @@ export function OtpAuthForm() {
 		}
 
 		const user = result.data?.user as
-			| { accessStatus?: string; name?: string | null }
-			| undefined;
+			{ accessStatus?: string; name?: string | null } | undefined;
 		if (user?.accessStatus !== "approved") {
 			const nextPath = getSafeNextPath();
 			router.push(

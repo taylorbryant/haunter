@@ -153,7 +153,9 @@ async function createFixture() {
 	const executor = createExecutor();
 	const execute = async (capability: string, args: Record<string, unknown>) => {
 		try {
-			return await (await executor).executeDynamic({
+			return await (
+				await executor
+			).executeDynamic({
 				name: capability,
 				principal: { agentId: "agent_test", userId },
 				input: args,

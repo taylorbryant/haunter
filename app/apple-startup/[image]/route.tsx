@@ -35,7 +35,7 @@ export async function GET(
 				background: "#0a0a0a",
 			}}
 		>
-			{/* biome-ignore lint/performance/noImgElement: satori image, not DOM */}
+			{/* eslint-disable-next-line @next/next/no-img-element -- Satori renders the startup image. */}
 			<img
 				alt=""
 				width={markSize}

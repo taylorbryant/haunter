@@ -47,16 +47,16 @@ const sibling: PageMeta = {
 	position: 2,
 };
 let workspaceRole = "owner";
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	usePathname: () => `/w/a/p/${page.id}`,
 	useSearchParams: () => new URLSearchParams(),
 	useRouter: () => ({ push() {}, prefetch() {} }),
 }));
-mock.module("@/components/app-session-provider", () => ({
+await mock.module("@/components/app-session-provider", () => ({
 	useCurrentUser: () => ({ id: "tester" }),
 	useAppSession: () => ({ workspaceRole, activeWorkspaceId: "a" }),
 }));
-mock.module("@/features/pages/client/preload-editor", () => ({
+await mock.module("@/features/pages/client/preload-editor", () => ({
 	warmPageEditor: () => {},
 	warmNewPage: () => {},
 	preloadCreatedPageDocument: async () => {},
@@ -92,9 +92,8 @@ beforeAll(async () => {
 		},
 	});
 	({ PageTree } = await import("../components/page-tree"));
-	({ Sidebar, SidebarProvider, SidebarTrigger } = await import(
-		"@/components/ui/sidebar"
-	));
+	({ Sidebar, SidebarProvider, SidebarTrigger } =
+		await import("@/components/ui/sidebar"));
 });
 afterEach(() => {
 	finishClosing?.();

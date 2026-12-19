@@ -51,7 +51,7 @@ export function CodeEditDialog({
 	// trailing newline keeps the overlay's last line aligned with the textarea.
 	useEffect(() => {
 		let live = true;
-		(async () => {
+		void (async () => {
 			try {
 				const highlighter = await getHaunterHighlighter(activeTheme);
 				let lang = language;
@@ -150,7 +150,7 @@ export function CodeEditDialog({
 								ref={overlayRef}
 								aria-hidden
 								className="code-edit-overlay pointer-events-none absolute inset-0 overflow-hidden p-3 font-mono text-sm leading-relaxed [&_pre]:m-0 [&_pre]:whitespace-pre [&_pre]:bg-transparent!"
-								// biome-ignore lint/security/noDangerouslySetInnerHtml: shiki output over user-authored code, no external input
+								// eslint-disable-next-line react/no-danger -- shiki output over user-authored code, no external input
 								dangerouslySetInnerHTML={{ __html: highlightedHtml }}
 							/>
 							<textarea

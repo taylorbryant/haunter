@@ -50,9 +50,8 @@ const PageMetadataOutput = z.object({
 });
 
 async function parseAgentMarkdown(markdown: string): Promise<BlockJson[]> {
-	const { MarkdownBlockLimitError, markdownToBlocks } = await import(
-		"@/features/pages/lib/markdown"
-	);
+	const { MarkdownBlockLimitError, markdownToBlocks } =
+		await import("@/features/pages/lib/markdown");
 	try {
 		const blocks = markdownToBlocks(markdown, {
 			maxBlocks: MAX_INITIAL_PAGE_CONTENT_BLOCKS,
@@ -173,9 +172,8 @@ export const editPageBlocksCapability = defineAgentCapability(
 					message:
 						"Deleting blocks, table rows, or table columns requires Full access (or a scoped replace_page_content grant for Agent Auth).",
 				});
-			const { editPageBlocksUseCase } = await import(
-				"@/features/pages/use-cases"
-			);
+			const { editPageBlocksUseCase } =
+				await import("@/features/pages/use-cases");
 			return editPageBlocksUseCase.run({
 				ctx,
 				input: {
@@ -197,9 +195,8 @@ export const replacePageContentCapability = defineAgentCapability(
 		),
 		output: PageEditOutputSchema,
 		async handle({ ctx, input }) {
-			const { replacePageContentUseCase } = await import(
-				"@/features/pages/use-cases"
-			);
+			const { replacePageContentUseCase } =
+				await import("@/features/pages/use-cases");
 			return replacePageContentUseCase.run({
 				ctx,
 				input: {
@@ -274,9 +271,8 @@ export const appendToPageCapability = defineAgentCapability("append_to_page", {
 		updatedAt: z.string(),
 	}),
 	async handle({ ctx, input }) {
-		const { getPageUseCase, appendPageContentUseCase } = await import(
-			"@/features/pages/use-cases"
-		);
+		const { getPageUseCase, appendPageContentUseCase } =
+			await import("@/features/pages/use-cases");
 		const page = await getPageUseCase.run({
 			ctx,
 			input: { id: input.pageId },
@@ -353,9 +349,8 @@ export const archivePageCapability = defineAgentCapability("archive_page", {
 		archived: z.literal(true),
 	}),
 	async handle({ ctx, input }) {
-		const { deletePageUseCase, getPageUseCase } = await import(
-			"@/features/pages/use-cases"
-		);
+		const { deletePageUseCase, getPageUseCase } =
+			await import("@/features/pages/use-cases");
 		const page = await getPageUseCase.run({
 			ctx,
 			input: { id: input.pageId },
@@ -397,9 +392,8 @@ export const listPageAttachmentsCapability = defineAgentCapability(
 			nextOffset: z.number().nullable(),
 		}),
 		async handle({ ctx, input }) {
-			const { readPageDocumentUseCase } = await import(
-				"./use-cases/read-page-document"
-			);
+			const { readPageDocumentUseCase } =
+				await import("./use-cases/read-page-document");
 			const page = await readPageDocumentUseCase.run({
 				ctx,
 				input: { id: input.pageId },
@@ -415,9 +409,8 @@ export const readPageAttachmentCapability = defineAgentCapability(
 		input: PageInput.extend({ blockId: z.string().min(1).max(200) }),
 		output: ReadAttachmentOutputSchema,
 		async handle({ ctx, input }) {
-			const { readPageDocumentUseCase } = await import(
-				"./use-cases/read-page-document"
-			);
+			const { readPageDocumentUseCase } =
+				await import("./use-cases/read-page-document");
 			const page = await readPageDocumentUseCase.run({
 				ctx,
 				input: { id: input.pageId },
@@ -452,9 +445,8 @@ const pageManagementCapabilities = [
 			),
 		}),
 		async handle({ ctx, input }) {
-			const { getPageNavigationUseCase } = await import(
-				"./use-cases/get-page-navigation"
-			);
+			const { getPageNavigationUseCase } =
+				await import("./use-cases/get-page-navigation");
 			const { favorites } = await getPageNavigationUseCase.run({ ctx, input });
 			return {
 				pages: favorites.map((page) => ({
@@ -469,9 +461,8 @@ const pageManagementCapabilities = [
 		input: PageInput.extend({ favorite: z.boolean() }),
 		output: SetPageFavoriteOutputSchema,
 		async handle({ ctx, input }) {
-			const { setPageFavoriteUseCase } = await import(
-				"./use-cases/set-page-favorite"
-			);
+			const { setPageFavoriteUseCase } =
+				await import("./use-cases/set-page-favorite");
 			return setPageFavoriteUseCase.run({
 				ctx,
 				input: { id: input.pageId, favorite: input.favorite },
@@ -483,9 +474,8 @@ const pageManagementCapabilities = [
 		input: PageInput,
 		output: z.object({ pages: z.array(PageMetadataOutput) }),
 		async handle({ ctx, input }) {
-			const { listBacklinksUseCase } = await import(
-				"./use-cases/list-backlinks"
-			);
+			const { listBacklinksUseCase } =
+				await import("./use-cases/list-backlinks");
 			const { items } = await listBacklinksUseCase.run({
 				ctx,
 				input: { id: input.pageId },
@@ -517,9 +507,8 @@ const pageManagementCapabilities = [
 		input: PageInput,
 		output: z.object({ versions: z.array(VersionMetadata) }),
 		async handle({ ctx, input }) {
-			const { listPageVersionsUseCase } = await import(
-				"./use-cases/list-page-versions"
-			);
+			const { listPageVersionsUseCase } =
+				await import("./use-cases/list-page-versions");
 			const { items } = await listPageVersionsUseCase.run({
 				ctx,
 				input: { id: input.pageId },
@@ -542,9 +531,8 @@ const pageManagementCapabilities = [
 			blocks: PageContentSchema.optional(),
 		}),
 		async handle({ ctx, input }) {
-			const { getPageVersionUseCase } = await import(
-				"./use-cases/get-page-version"
-			);
+			const { getPageVersionUseCase } =
+				await import("./use-cases/get-page-version");
 			const { blocksToMarkdown } = await import("./lib/markdown");
 			const { id, content, ...version } = await getPageVersionUseCase.run({
 				ctx,
@@ -571,9 +559,8 @@ const pageManagementCapabilities = [
 			restored: z.literal(true),
 		}),
 		async handle({ ctx, input }) {
-			const { restorePageVersionUseCase } = await import(
-				"./use-cases/restore-page-version"
-			);
+			const { restorePageVersionUseCase } =
+				await import("./use-cases/restore-page-version");
 			const result = await restorePageVersionUseCase.run({
 				ctx,
 				input: {

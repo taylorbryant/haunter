@@ -23,19 +23,18 @@ import { CARET_REPORT_DELAY_MS } from "@/features/live-context/client/tracker";
 import { observePageContext } from "../client/live-context";
 
 const pageId = crypto.randomUUID();
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	usePathname: () => `/w/workspace/p/${pageId}`,
 }));
-const { LiveContextProvider, useLiveContext } = await import(
-	"@/features/live-context/client/provider"
-);
+const { LiveContextProvider, useLiveContext } =
+	await import("@/features/live-context/client/provider");
 let BlockNoteView: typeof import("@blocknote/shadcn").BlockNoteView;
 const dispose: (() => void)[] = [];
 
 beforeAll(async () => {
 	installTestDom();
 	const view = await import("prosemirror-view");
-	mock.module("@tiptap/pm/view", () => view);
+	await mock.module("@tiptap/pm/view", () => view);
 	({ BlockNoteView } = await import("@blocknote/shadcn"));
 });
 afterEach(() => {
@@ -71,12 +70,10 @@ test("clicking a divider reports its node selection and continues reporting care
 			),
 		),
 	);
-	const { BlockNoteEditor, BlockNoteSchema, defaultBlockSpecs } = await import(
-		"@blocknote/core"
-	);
-	const { dividerBlockSpec } = await import(
-		"../components/editor/divider-block"
-	);
+	const { BlockNoteEditor, BlockNoteSchema, defaultBlockSpecs } =
+		await import("@blocknote/core");
+	const { dividerBlockSpec } =
+		await import("../components/editor/divider-block");
 	const schema = BlockNoteSchema.create({
 		blockSpecs: { ...defaultBlockSpecs, divider: dividerBlockSpec() },
 	});

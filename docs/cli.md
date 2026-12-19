@@ -6,7 +6,7 @@ environment variables. User instructions live in the [CLI README](../packages/cl
 
 ## Validate a change
 
-Use Bun 1.4.5 for development and Node.js 22 or later to verify the distributed
+Use Bun 1.5.0 for development and Node.js 22 or later to verify the distributed
 executable. The CLI has its own manifest and lockfile; the root app stays private.
 
 ```bash
@@ -16,8 +16,10 @@ bun run check
 bun run verify:package
 ```
 
-`check` type-checks, tests against a disposable local OAuth/MCP server, and builds
-`dist/index.js`. `verify:package` packs the build, installs it into a temporary
+`check` runs Bun's formatter in check mode, linter, incremental type checker,
+and tests against a disposable local OAuth/MCP server before building
+`dist/index.js`. Use `bun run format` to apply formatting.
+`verify:package` packs the build, installs it into a temporary
 directory through npm, checks the file allowlist, and runs the Node executable
 against that server. It needs npm registry access to install dependencies but
 does not access a real Haunter account. CI runs it on Node 22 and 24.

@@ -392,7 +392,7 @@ export function WorkspaceSwitcher({
 					className="flex flex-col gap-4"
 					onSubmit={(event) => {
 						event.preventDefault();
-						create();
+						void create();
 					}}
 				>
 					<div className="flex flex-col gap-2">
@@ -433,7 +433,7 @@ export function WorkspaceSwitcher({
 						className="flex flex-col gap-4"
 						onSubmit={(event) => {
 							event.preventDefault();
-							saveEdit();
+							void saveEdit();
 						}}
 					>
 						<div className="flex items-end gap-3">

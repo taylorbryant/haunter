@@ -65,7 +65,7 @@ export function DeviceTimeProvider({
 			// The current screen already has the local clock from this effect, and
 			// its date-scoped queries fetch on the client, so no server refresh is
 			// needed here; one used to re-render the whole route on every first visit.
-			// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not available in every supported browser
+			// eslint-disable-next-line unicorn/no-document-cookie -- the Cookie Store API is not available in every supported browser
 			document.cookie = `${DEVICE_TIMEZONE_COOKIE_NAME}=${encodedTimezone}; path=/; max-age=${DEVICE_TIMEZONE_COOKIE_MAX_AGE}; samesite=lax`;
 		}
 

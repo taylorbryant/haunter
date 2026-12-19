@@ -89,7 +89,7 @@ test("a viewer can publish their page and canvas context without changing docume
 			await f.ctx.ports.canvases.listHistory(f.scope, canvas.id),
 		).toHaveLength(0);
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -113,7 +113,7 @@ test("sessions belong only to their publisher and current authorized workspace",
 			f.publish({ workspaceId: "other-workspace" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -131,7 +131,7 @@ test("archived pages and removed canvases are not exposed from cached context", 
 			code: "ACTIVE_SESSION_NOT_FOUND",
 		});
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -159,7 +159,7 @@ test("rejects a canvas paired with the wrong parent and supports standalone canv
 			code: "ACTIVE_SESSION_NOT_FOUND",
 		});
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -197,7 +197,7 @@ test("stale, expired, withdrawn and truncated context are explicit", async () =>
 		});
 		expect((await f.get()).context.selectionComplete).toBe(false);
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -212,7 +212,7 @@ test("unconfigured context reports unavailable instead of pretending there are n
 			code: "LIVE_CONTEXT_UNAVAILABLE",
 		});
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -326,7 +326,7 @@ test("View-only MCP discovers its own sessions and rejects workspace escalation 
 		f.ctx.ports.members.findRole = async () => null;
 		await expect(execute("list_active_sessions", {})).rejects.toThrow();
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });
 
@@ -368,6 +368,6 @@ test("Redis outages return a safe unavailable error", async () => {
 			code: "LIVE_CONTEXT_UNAVAILABLE",
 		});
 	} finally {
-		f.database.close();
+		await f.database.close();
 	}
 });

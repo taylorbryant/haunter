@@ -20,7 +20,7 @@ export default function AppleIcon() {
 				background: "#171717",
 			}}
 		>
-			{/* biome-ignore lint/a11y/useAltText lint/performance/noImgElement: satori image markup, not browser DOM */}
+			{/* eslint-disable-next-line jsx-a11y/alt-text, @next/next/no-img-element -- Satori renders this image into an icon. */}
 			<img
 				width={inner}
 				height={inner}

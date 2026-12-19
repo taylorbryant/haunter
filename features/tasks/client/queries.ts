@@ -269,8 +269,8 @@ export async function optimisticallyPatchTask(
 		const params = listTasksCacheParams(cacheParams);
 		const shouldRemove = Boolean(
 			params &&
-				currentUserId &&
-				!taskMatchesListQuery(nextTask, currentUserId, params),
+			currentUserId &&
+			!taskMatchesListQuery(nextTask, currentUserId, params),
 		);
 		snapshot.push({
 			queryKey,

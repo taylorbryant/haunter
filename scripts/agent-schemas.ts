@@ -10,10 +10,22 @@ const schemas = generateAgentCapabilitySchemas({
 });
 
 if (Bun.argv.includes("--check")) {
-	if (
-		!(await file.exists()) ||
-		!isDeepStrictEqual(await file.json(), schemas)
-	) {
+	const committed = (await file.exists()) ? await file.json() : undefined;
+	if (!isDeepStrictEqual(committed, schemas)) {
+		// Vercel can still build with Bun 1.4. Keep the drift check independent
+		// of the optional diagnostic and skip large rewrites in build logs.
+		if (committed && Bun.diff) {
+			const patch = Bun.diff.createPatch(
+				JSON.stringify(committed, null, 2),
+				JSON.stringify(schemas, null, 2),
+				{
+					oldFileName: "lib/agent-schemas.generated.json",
+					newFileName: "current registry",
+					maxEditLength: 100,
+				},
+			);
+			if (patch) console.error(patch);
+		}
 		throw new Error(
 			"Agent schemas are stale. Run bun run generate:agent-schemas and commit the updated JSON.",
 		);

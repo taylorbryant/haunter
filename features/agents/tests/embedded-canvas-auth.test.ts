@@ -315,9 +315,8 @@ test("embedded canvas collaboration stays read-only without edit consent and fai
 });
 
 test("the canvas worker rechecks embedded revocation on the next message without interrupting web sessions", async () => {
-	const { createCanvasSyncServer } = await import(
-		"@/infra/canvases/sync-server"
-	);
+	const { createCanvasSyncServer } =
+		await import("@/infra/canvases/sync-server");
 	const f = await fixture();
 	const tokens = createDocumentSessionTokens("embedded-worker-test");
 	const session = await f.login({ canvasId: f.canvas.id });
@@ -353,8 +352,7 @@ test("the canvas worker rechecks embedded revocation on the next message without
 				close() {},
 			});
 			connections.push(connection);
-			engine.message(connection, JSON.stringify({ type: "ping" }));
-			await connection.incoming;
+			await engine.message(connection, JSON.stringify({ type: "ping" }));
 			expect(connection.closed).toBeFalse();
 		}
 		await f.ctx.ports.mcpConnections.disconnectOwned(
@@ -363,8 +361,7 @@ test("the canvas worker rechecks embedded revocation on the next message without
 			new Date(),
 		);
 		for (const connection of connections) {
-			engine.message(connection, JSON.stringify({ type: "ping" }));
-			await connection.incoming;
+			await engine.message(connection, JSON.stringify({ type: "ping" }));
 		}
 		expect(connections[0]?.closed).toBeTrue();
 		expect(connections[1]?.closed).toBeFalse();

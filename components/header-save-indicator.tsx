@@ -45,7 +45,6 @@ export function HeaderSaveIndicator({
 	const { synced } = useWorkspaceRouteSync(workspaceId);
 	const page = useCachedPage(pageId);
 	// A header survives navigation; a history selection belongs to one page.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reset on route identity changes
 	useEffect(() => setHistoryPageId(null), [pageId, workspaceId]);
 
 	if (pageId === null) return null;
@@ -69,7 +68,7 @@ export function HeaderSaveIndicator({
 							draft.status !== "loading" &&
 							(draft.locallySaved === false ||
 								["pending", "syncing"].includes(draft.status)),
-					)
+				  )
 				? "saving"
 				: drafts.some((draft) => draft.remotePaused && draft.dirty)
 					? "paused"

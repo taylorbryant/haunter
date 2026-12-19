@@ -276,9 +276,8 @@ describe("remote MCP protocol", () => {
 	test.each(["view", "edit"] as const)(
 		"%s connections can save personal settings, but cannot change another user's settings or use a revoked connection",
 		async (access) => {
-			const { embeddedEditorFixture } = await import(
-				"./embedded-editor-fixture"
-			);
+			const { embeddedEditorFixture } =
+				await import("./embedded-editor-fixture");
 			const f = await embeddedEditorFixture(access, access);
 			try {
 				const handler = createRemoteMcpRequestHandler({
@@ -520,9 +519,8 @@ describe("remote MCP protocol", () => {
 	test.each(["authorize_haunter_editor", "authorize_haunter_workspace"])(
 		"%s returns a declared handoff and preserves authorization errors",
 		async (name) => {
-			const { embeddedEditorFixture } = await import(
-				"./embedded-editor-fixture"
-			);
+			const { embeddedEditorFixture } =
+				await import("./embedded-editor-fixture");
 			const f = await embeddedEditorFixture("view", "view");
 			try {
 				const handler = createRemoteMcpRequestHandler({

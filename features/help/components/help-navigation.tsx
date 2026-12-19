@@ -10,7 +10,7 @@ export function HelpNavigation({ mobile = false }: { mobile?: boolean }) {
 	const pathname = usePathname();
 	const links = (
 		<nav aria-label={mobile ? "Mobile guides" : "Guides"}>
-			{/* biome-ignore lint/a11y/noRedundantRoles: Preserve list semantics in Safari when Tailwind removes list markers. */}
+			{/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Preserve list semantics in Safari when Tailwind removes list markers. */}
 			<ul role="list" className="flex flex-col gap-1">
 				{[{ slug: "", title: "All guides" }, ...HELP_GUIDES].map((guide) => {
 					const href = guide.slug ? `/guides/${guide.slug}` : "/guides";

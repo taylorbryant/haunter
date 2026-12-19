@@ -16,9 +16,8 @@ test("MCP edits actual grouped library templates without changing their transfor
 		SelectTool,
 		getArrowInfo,
 	} = await import("tldraw");
-	const { CANVAS_LIBRARY_ITEMS, materializeCanvasLibraryItem } = await import(
-		"../lib/library"
-	);
+	const { CANVAS_LIBRARY_ITEMS, materializeCanvasLibraryItem } =
+		await import("../lib/library");
 	const store = createTLStore({
 		shapeUtils: defaultShapeUtils,
 		bindingUtils: defaultBindingUtils,
@@ -356,9 +355,8 @@ test("the navigation guard sees an editor operation before the next animation fr
 });
 
 test("native structure edits publish stable bindings without changing the open editor's selection or redo", async () => {
-	const { createCanvasStructureEditor } = await import(
-		"@/infra/canvases/structure-editor"
-	);
+	const { createCanvasStructureEditor } =
+		await import("@/infra/canvases/structure-editor");
 	const native = createCanvasStructureEditor();
 	installTestDom();
 	const {
@@ -393,9 +391,8 @@ test("native structure edits publish stable bindings without changing the open e
 		},
 	});
 	try {
-		const { CANVAS_LIBRARY_ITEMS, materializeCanvasLibraryItem } = await import(
-			"../lib/library"
-		);
+		const { CANVAS_LIBRARY_ITEMS, materializeCanvasLibraryItem } =
+			await import("../lib/library");
 		const item = CANVAS_LIBRARY_ITEMS.find(
 			(item) => item.id === "request-flow",
 		)!;

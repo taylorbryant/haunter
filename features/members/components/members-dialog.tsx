@@ -145,7 +145,7 @@ export function MembersDialog({
 
 	function confirmRemoveMember() {
 		if (!memberToRemove || busy) return;
-		removeMember(memberToRemove.id);
+		void removeMember(memberToRemove.id);
 	}
 
 	async function leave() {
@@ -208,7 +208,7 @@ export function MembersDialog({
 					className="flex flex-col gap-2 sm:flex-row sm:items-end"
 					onSubmit={(event) => {
 						event.preventDefault();
-						invite();
+						void invite();
 					}}
 				>
 					<div className="flex flex-1 flex-col gap-2">

@@ -44,10 +44,8 @@ export async function importRecoveryFile(input: {
 			},
 		});
 	}
-	return apiClient
-		.endpoint(importRecovery)
-		.call({
-			idempotencyKey: input.idempotencyKey,
-			body: { workspaceId, filename, uploadId, digest, parts },
-		});
+	return apiClient.endpoint(importRecovery).call({
+		idempotencyKey: input.idempotencyKey,
+		body: { workspaceId, filename, uploadId, digest, parts },
+	});
 }

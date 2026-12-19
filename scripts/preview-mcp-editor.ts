@@ -68,9 +68,8 @@ const { createTestContextFactory } = await import("@beignet/core/testing");
 const { createTenantScope } = await import("@beignet/core/ports");
 const { eq } = await import("drizzle-orm");
 const schema = await import("@/infra/db/schema");
-const { documentFixture, paragraph, seedFixtureBody } = await import(
-	"@/features/documents/tests/helpers"
-);
+const { documentFixture, paragraph, seedFixtureBody } =
+	await import("@/features/documents/tests/helpers");
 const { createRemoteMcpRequestHandler } = await import("@/server/remote-mcp");
 const { buildMcpEditorApp } = await import("./build-mcp-app");
 const f = await documentFixture("owner");
@@ -262,8 +261,7 @@ const children: Bun.Subprocess[] = [];
 const childEnv = { ...previewEnv, SQLITE_DB_URL: `file:${f.database.path}` };
 // Shared by repeatable interaction benchmarks; seeded once per disposable host.
 let interactionFixture:
-	| Promise<{ bodyId: string; treeId: string; taskId: string }>
-	| undefined;
+	Promise<{ bodyId: string; treeId: string; taskId: string }> | undefined;
 async function seedInteractionFixture() {
 	const pages = [];
 	for (let index = 0; index < 100; index++) {
@@ -425,7 +423,7 @@ let stopping = false;
 async function stop() {
 	if (stopping) return;
 	stopping = true;
-	server.stop(true);
+	await server.stop(true);
 	for (const child of children) child.kill("SIGTERM");
 	await Promise.all(children.map((child) => child.exited));
 	await f.database.close();

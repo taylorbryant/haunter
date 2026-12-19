@@ -17,7 +17,7 @@ import { installTestDom, uninstallTestDom } from "@/tests/setup-dom";
 import type { SearchResult } from "../schemas";
 
 let navigated = "";
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	usePathname: () => "/w/a/home",
 	useSearchParams: () => new URLSearchParams(),
 	useRouter: () => ({
@@ -35,9 +35,8 @@ let SearchDialog: ComponentType<{
 const clients: QueryClient[] = [];
 beforeAll(async () => {
 	installTestDom();
-	({ SearchCommandDialog: SearchDialog } = await import(
-		"@/components/search-command-dialog"
-	));
+	({ SearchCommandDialog: SearchDialog } =
+		await import("@/components/search-command-dialog"));
 });
 afterEach(() => {
 	cleanup();
