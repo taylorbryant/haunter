@@ -29,7 +29,7 @@ test("an editor visible before the collector loads keeps its original readiness 
 
 	const chunk = Promise.withResolvers<void>();
 	const ready = mock(() => {});
-	mock.module("next/web-vitals", async () => {
+	const registration = mock.module("next/web-vitals", async () => {
 		await chunk.promise;
 		return { useReportWebVitals: ready };
 	});
@@ -41,15 +41,17 @@ test("an editor visible before the collector loads keeps its original readiness 
 	const rate = process.env.NEXT_PUBLIC_PERFORMANCE_SAMPLE_RATE;
 	process.env.NEXT_PUBLIC_PERFORMANCE_SAMPLE_RATE = "1";
 	try {
-		const { WorkspacePerformance } = await import(
-			"../components/workspace-performance"
-		);
+		const { WorkspacePerformance } =
+			await import("../components/workspace-performance");
 		render(<WorkspacePerformance />);
 		await twoFrames();
 		expect(ready).not.toHaveBeenCalled();
 		clock.mockReturnValue(2500);
 		editor.innerHTML = '<div class="bn-block-outer"></div>'.repeat(100);
-		await act(async () => chunk.resolve());
+		await act(async () => {
+			chunk.resolve();
+			await registration;
+		});
 		await waitFor(() => expect(ready).toHaveBeenCalled());
 		await twoFrames();
 		Object.defineProperty(document, "visibilityState", {

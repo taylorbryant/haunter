@@ -39,7 +39,7 @@ export function EmbeddedEditorBootstrap({
 	const [identity, setIdentity] = useState<EmbeddedEditorIdentity>();
 	const [error, setError] = useState("");
 	const [attempt, setAttempt] = useState(0);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: an explicit retry starts another authorization exchange
+	// Each retry starts a new authorization exchange.
 	useEffect(() => {
 		let active = true;
 		let uninstall: (() => void) | undefined;

@@ -39,7 +39,6 @@ import {
 } from "@/features/pages/client/queries";
 import type { BlockJson } from "@/features/pages/schemas";
 import { PAGE_TITLE_MAX_LENGTH } from "@/features/pages/schemas";
-import { invalidateTasks } from "@/features/tasks/client/queries";
 import { useTaskMutations } from "@/features/tasks/client/use-task-mutations";
 import type { TaskSubmissionResult } from "@/features/tasks/components/task-composer";
 import type { TaskReminderOffsetMinutes } from "@/features/tasks/lib/reminder-options";

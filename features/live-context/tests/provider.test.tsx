@@ -13,13 +13,12 @@ import { textEditingFixture, pageSelectionFixture } from "./helpers";
 const pageId = crypto.randomUUID();
 const canvasId = crypto.randomUUID();
 let pathname = "/w/workspace/p/" + pageId;
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	usePathname: () => pathname,
 	useRouter: () => ({ refresh() {}, push() {}, replace() {} }),
 }));
-const { LiveContextProvider, useLiveContext } = await import(
-	"../client/provider"
-);
+const { LiveContextProvider, useLiveContext } =
+	await import("../client/provider");
 let tracker: LiveContextTracker | null = null;
 function Probe() {
 	tracker = useLiveContext();

@@ -18,31 +18,31 @@ import type { TaskFilter, TaskWithPage } from "../schemas";
 
 let searchParams = new URLSearchParams();
 
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	usePathname: () => "/w/workspace_1/tasks",
 	useSearchParams: () => searchParams,
 }));
-mock.module("@/client/use-draft-safe-router", () => ({
+await mock.module("@/client/use-draft-safe-router", () => ({
 	useDraftSafeRouter: () => ({ replace() {} }),
 }));
 const currentUser = { id: "user_1", name: "Tester", email: "test@example.com" };
-mock.module("@/components/app-session-provider", () => ({
+await mock.module("@/components/app-session-provider", () => ({
 	useCurrentUser: () => currentUser,
 }));
-mock.module("@/components/create-dialog-provider", () => ({
+await mock.module("@/components/create-dialog-provider", () => ({
 	useCreateDialog: () => ({ openCreateTask() {} }),
 }));
-mock.module("@/components/device-time-provider", () => ({
+await mock.module("@/components/device-time-provider", () => ({
 	useDeviceTime: () => ({
 		ready: true,
 		today: "2026-09-14",
 		currentTime: "12:00",
 	}),
 }));
-mock.module("@/features/members/client/use-workspace-role", () => ({
+await mock.module("@/features/members/client/use-workspace-role", () => ({
 	useCanEditWorkspace: () => true,
 }));
-mock.module("@/components/responsive-dialog", () => ({
+await mock.module("@/components/responsive-dialog", () => ({
 	ResponsiveDialog: ({
 		open,
 		title,
@@ -62,19 +62,19 @@ mock.module("@/components/responsive-dialog", () => ({
 	),
 }));
 let pickerRenders = 0;
-mock.module("@/components/due-date-picker", () => ({
+await mock.module("@/components/due-date-picker", () => ({
 	DueDatePicker: () => {
 		pickerRenders++;
 		return null;
 	},
 }));
-mock.module("@/features/members/components/assignee-picker", () => ({
+await mock.module("@/features/members/components/assignee-picker", () => ({
 	AssigneePicker: () => null,
 }));
-mock.module("@/features/tasks/components/task-composer", () => ({
+await mock.module("@/features/tasks/components/task-composer", () => ({
 	TaskComposer: () => null,
 }));
-mock.module("@/components/ui/button", () => ({
+await mock.module("@/components/ui/button", () => ({
 	Button: ({
 		variant: _variant,
 		size: _size,

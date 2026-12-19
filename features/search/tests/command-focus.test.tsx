@@ -26,12 +26,12 @@ import type { CreatePageOutput, PageMeta } from "@/features/pages/schemas";
 
 const navigate = mock(() => {});
 let workspaceRole = "owner";
-mock.module("next/navigation", () => ({
+await mock.module("next/navigation", () => ({
 	usePathname: () => "/w/a/home",
 	useSearchParams: () => new URLSearchParams(),
 	useRouter: () => ({ push: navigate, prefetch() {} }),
 }));
-mock.module("@/components/app-session-provider", () => ({
+await mock.module("@/components/app-session-provider", () => ({
 	useCurrentUser: () => ({
 		id: "tester",
 		name: "Tester",
@@ -53,16 +53,13 @@ const clients: QueryClient[] = [];
 beforeAll(async () => {
 	installTestDom();
 	({ SearchCommand } = await import("@/components/search-command"));
-	({ CreateDialogProvider, useCreateDialog } = await import(
-		"@/components/create-dialog-provider"
-	));
-	({ SidebarProvider, Sidebar, SidebarTrigger } = await import(
-		"@/components/ui/sidebar"
-	));
+	({ CreateDialogProvider, useCreateDialog } =
+		await import("@/components/create-dialog-provider"));
+	({ SidebarProvider, Sidebar, SidebarTrigger } =
+		await import("@/components/ui/sidebar"));
 	({ AppCommands } = await import("@/components/command-palette/app-commands"));
-	({ KeyboardShortcutsCommand } = await import(
-		"@/components/command-palette/keyboard-shortcuts"
-	));
+	({ KeyboardShortcutsCommand } =
+		await import("@/components/command-palette/keyboard-shortcuts"));
 });
 afterEach(() => {
 	cleanup();

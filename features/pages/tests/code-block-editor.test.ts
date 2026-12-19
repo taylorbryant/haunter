@@ -25,7 +25,7 @@ beforeAll(async () => {
 	// Match next.config.js: the editor and its plugins must share the same
 	// ProseMirror view classes instead of Bun's nested dependency copies.
 	const view = await import("prosemirror-view");
-	mock.module("@tiptap/pm/view", () => view);
+	await mock.module("@tiptap/pm/view", () => view);
 	({ BlockNoteEditor } = await import("@blocknote/core"));
 	({ blocksToYDoc, withCollaboration } = await import("@blocknote/core/yjs"));
 	({ editorSchema } = await import("../components/editor/schema"));

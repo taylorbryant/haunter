@@ -221,7 +221,7 @@ export function TaskComposer({
 							)}
 							onChange={(event) => changeText(event.target.value)}
 							onKeyDown={(event) => {
-								if (event.key === "Enter") submit();
+								if (event.key === "Enter") void submit();
 							}}
 						/>
 					</div>
@@ -309,7 +309,7 @@ export function TaskComposer({
 						ref={inputRef}
 						disabled={pending}
 						// Dialogs manage initial focus so they can remember their launcher.
-						// biome-ignore lint/a11y/noAutofocus: the full composer opens after an explicit user action
+						// eslint-disable-next-line jsx-a11y/no-autofocus -- the full composer opens after an explicit user action
 						autoFocus={mode !== "dialog"}
 						value={text}
 						placeholder="Task name, e.g. “pick up meds tomorrow at 2”"
@@ -323,7 +323,7 @@ export function TaskComposer({
 						)}
 						onChange={(event) => changeText(event.target.value)}
 						onKeyDown={(event) => {
-							if (event.key === "Enter") submit();
+							if (event.key === "Enter") void submit();
 							if (event.key === "Escape" && !pending) onCancel?.();
 						}}
 					/>

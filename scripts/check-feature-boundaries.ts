@@ -1,4 +1,3 @@
-import { readdir } from "node:fs/promises";
 import path from "node:path";
 import ts from "@typescript/typescript6";
 
@@ -12,18 +11,6 @@ function isDomainFile(relativePath: string): boolean {
 		/^(client|components|tests)\//.test(featurePath) ||
 		/\.(test|spec)\.[jt]sx?$/.test(featurePath)
 	);
-}
-
-async function listTypeScriptFiles(directory: string): Promise<string[]> {
-	const entries = await readdir(directory, { withFileTypes: true });
-	const files = await Promise.all(
-		entries.map(async (entry) => {
-			const candidate = path.join(directory, entry.name);
-			if (entry.isDirectory()) return listTypeScriptFiles(candidate);
-			return /\.(ts|tsx)$/.test(entry.name) ? [candidate] : [];
-		}),
-	);
-	return files.flat();
 }
 
 function importedFeature(
@@ -61,17 +48,16 @@ function exportHasRuntimeValue(node: ts.ExportDeclaration): boolean {
 export async function findPageTaskDomainBoundaryViolations(
 	featureRoot = FEATURE_ROOT,
 ): Promise<string[]> {
-	const files = (await listTypeScriptFiles(featureRoot)).filter((file) => {
-		const relative = path.relative(featureRoot, file).replaceAll(path.sep, "/");
-		return isDomainFile(relative);
-	});
+	const files = new Bun.Glob("**/*.{ts,tsx}");
 	const violations: string[] = [];
 
-	for (const file of files) {
-		const relative = path.relative(featureRoot, file).replaceAll(path.sep, "/");
+	for await (const entry of files.scan({ cwd: featureRoot, dot: true })) {
+		const relative = entry.replaceAll(path.sep, "/");
 		const sourceFeature = relative.split("/")[0];
 		if (!sourceFeature || !PEER_FEATURES.has(sourceFeature)) continue;
+		if (!isDomainFile(relative)) continue;
 
+		const file = path.join(featureRoot, entry);
 		const sourceText = await Bun.file(file).text();
 		const sourceFile = ts.createSourceFile(
 			file,

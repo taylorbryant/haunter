@@ -194,7 +194,7 @@ export function ThemeProvider({
 			<script
 				nonce={nonce}
 				suppressHydrationWarning
-				// biome-ignore lint/security/noDangerouslySetInnerHtml: Static bootstrap code prevents a theme flash before next-themes runs.
+				// eslint-disable-next-line react/no-danger -- Static bootstrap code prevents a theme flash before next-themes runs.
 				dangerouslySetInnerHTML={{
 					__html: getThemeBootstrapScript(storageKey),
 				}}

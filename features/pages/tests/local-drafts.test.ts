@@ -222,7 +222,7 @@ describe("local recovery drafts", () => {
 		});
 
 		expect(store.hasHint(key)).toBe(true);
-		expect(store.delete(key)).rejects.toThrow("storage unavailable");
+		await expect(store.delete(key)).rejects.toThrow("storage unavailable");
 		expect(store.hasHint(key)).toBe(true);
 	});
 });

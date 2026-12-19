@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-	type BlockJson,
-	DocumentContentSchema,
-} from "@/features/content/schemas";
+import { DocumentContentSchema } from "@/features/content/schemas";
 
 export type { BlockJson } from "@/features/content/schemas";
 export { BlockJsonSchema } from "@/features/content/schemas";

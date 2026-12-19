@@ -62,6 +62,6 @@ test("the HTTP reporter requires an authenticated matching user and never accept
 		);
 	} finally {
 		await app.stop();
-		f.database.close();
+		await f.database.close();
 	}
 });

@@ -58,6 +58,7 @@ export function useReplaceWorkspaceSearchParams() {
 }
 
 export function WorkspaceLink({
+	children,
 	href,
 	onClick,
 	prefetch,
@@ -75,7 +76,9 @@ export function WorkspaceLink({
 				prefetch={prefetch}
 				replace={replace}
 				scroll={scroll}
-			/>
+			>
+				{children}
+			</NextLink>
 		);
 	return (
 		<a
@@ -87,6 +90,8 @@ export function WorkspaceLink({
 				event.preventDefault();
 				void navigation.navigate(href);
 			}}
-		/>
+		>
+			{children}
+		</a>
 	);
 }

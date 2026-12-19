@@ -65,10 +65,10 @@ Run after every change:
 bun beignet check
 ```
 
-One command runs the whole loop: `beignet lint` (dependency direction),
-`beignet doctor --strict`, then the app's `lint` (Biome), `typecheck`, and
-`test` scripts. Every step runs even if an earlier one fails. Use
-`bun run format` to apply Biome formatting.
+Beignet checks dependency direction and runs `doctor --strict`, then runs
+the app's Bun lint, incremental type check, and tests. Every step runs even
+if an earlier one fails. Use `bun fmt` to format code and `bun fmt --check`
+to verify formatting as CI does. Both tools read `bunfig.toml`.
 
 Before handing off a change, inspect its source-backed impact:
 

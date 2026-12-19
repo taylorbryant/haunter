@@ -4,24 +4,24 @@ import { MAX_INLINE_FILE_BYTES } from "@/features/agents/file-input";
 
 let authenticatedCalls = 0;
 let serverCalls = 0;
-mock.module("@better-auth/mcp", () => ({
+await mock.module("@better-auth/mcp", () => ({
 	createMcpProtectedRequestHandler: () => async (request: Request) => {
 		authenticatedCalls++;
 		assert.equal(request.headers.get("content-length"), null);
 		return Response.json(await request.json());
 	},
 }));
-mock.module("@/lib/mcp-configuration", () => ({
+await mock.module("@/lib/mcp-configuration", () => ({
 	mcpResourceUrl: "https://haunter.test/mcp",
 	oauthIssuerUrl: "https://haunter.test/api/auth",
 }));
-mock.module("@/server", () => ({
+await mock.module("@/server", () => ({
 	getServer: async () => {
 		serverCalls++;
 		return { ports: { rateLimit: { hit: async () => ({ allowed: true }) } } };
 	},
 }));
-mock.module("@/server/remote-mcp", () => ({
+await mock.module("@/server/remote-mcp", () => ({
 	REMOTE_MCP_SCOPES: ["haunter:mcp"],
 	createRemoteMcpRequestHandler: () => {
 		throw new Error("This test stops at the authentication boundary.");

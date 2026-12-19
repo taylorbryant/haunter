@@ -18,7 +18,7 @@ const cleanups: (() => void)[] = [];
 beforeAll(async () => {
 	installTestDom();
 	const view = await import("prosemirror-view");
-	mock.module("@tiptap/pm/view", () => view);
+	await mock.module("@tiptap/pm/view", () => view);
 	({ BlockNoteEditor } = await import("@blocknote/core"));
 });
 afterEach(() => {

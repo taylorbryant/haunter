@@ -6,7 +6,7 @@ beforeAll(async () => {
 	installTestDom();
 	// Match the app's ProseMirror view alias, as in the editor integration tests.
 	const view = await import("prosemirror-view");
-	mock.module("@tiptap/pm/view", () => view);
+	await mock.module("@tiptap/pm/view", () => view);
 });
 afterAll(uninstallTestDom);
 
@@ -14,13 +14,11 @@ test("native node reuse during concurrent moves is rejected without dropping ano
 	const { BlockNoteEditor } = await import("@blocknote/core");
 	const { withCollaboration } = await import("@blocknote/core/yjs");
 	const { serverPageSchema } = await import("@/infra/documents/page-schema");
-	const { seedPageBody, projectPageBody } = await import(
-		"@/infra/documents/codec"
-	);
+	const { seedPageBody, projectPageBody } =
+		await import("@/infra/documents/codec");
 	const { editDocumentBlocks } = await import("@/infra/documents/block-edits");
-	const { prepareDocumentUpdate, validateDocumentState } = await import(
-		"@/infra/documents/validate-update"
-	);
+	const { prepareDocumentUpdate, validateDocumentState } =
+		await import("@/infra/documents/validate-update");
 	const server = seedPageBody(
 		["a", "b", "c"].map((id) => ({
 			id,

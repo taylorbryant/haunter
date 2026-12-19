@@ -31,7 +31,7 @@ export default async function HelpGuidePage({
 	const index = HELP_GUIDES.findIndex((item) => item.slug === guide.slug);
 	const next = HELP_GUIDES[index + 1];
 	const contents = (
-		// biome-ignore lint/a11y/noRedundantRoles: Preserve list semantics in Safari when Tailwind removes list markers.
+		// eslint-disable-next-line jsx-a11y/no-redundant-roles -- Preserve list semantics in Safari when Tailwind removes list markers.
 		<ul role="list" className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
 			{guide.headings.map((heading) => (
 				<li key={heading.id} className="text-base sm:text-sm">

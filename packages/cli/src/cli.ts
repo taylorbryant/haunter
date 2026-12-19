@@ -473,7 +473,7 @@ async function captureText(
 
 export function safeText(value: string) {
 	return stripVTControlCharacters(value).replace(
-		// biome-ignore lint/suspicious/noControlCharactersInRegex: Remove terminal control characters from server-supplied text.
+		// eslint-disable-next-line no-control-regex -- Remove terminal control characters from server-supplied text.
 		/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g,
 		"",
 	);

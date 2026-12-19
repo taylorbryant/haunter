@@ -80,7 +80,7 @@ export function HeaderCanvasActions() {
 		(item) => item.id === canvasId,
 	);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: close canvas-scoped dialogs whenever the route identity changes
+	// Close canvas dialogs when the route changes.
 	useEffect(() => {
 		setRenameOpen(false);
 		setRenameError(null);

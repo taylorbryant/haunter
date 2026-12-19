@@ -162,7 +162,7 @@ function TaskBlockView({
 		// flex-wrap + the content's flex-basis floor: on narrow screens
 		// the chip group drops to its own right-aligned line instead of
 		// squeezing the task text into a sliver.
-		// biome-ignore lint/a11y/noStaticElementInteractions: observes child editor blur/Enter events, not direct static-element interaction
+		// Observe blur and Enter events from the nested editor.
 		<div
 			className="haunter-task flex w-full flex-wrap items-start gap-2"
 			onFocusCapture={selectTask}
@@ -208,7 +208,7 @@ function TaskBlockView({
 					/>
 				)}
 				{(readOnly || limitedEmbed) && due === "" ? null : readOnly ||
-					limitedEmbed ? (
+				  limitedEmbed ? (
 					<span
 						className={`flex items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs ${
 							overdue

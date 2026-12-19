@@ -13,7 +13,7 @@ self.addEventListener("fetch", () => {
 });
 
 self.addEventListener("push", (event) => {
-	let payload = {};
+	let payload;
 	try {
 		payload = event.data?.json() ?? {};
 	} catch {

@@ -87,8 +87,8 @@ function SidebarProvider({
 				_setOpen(openState);
 			}
 
-			// This sets the cookie to keep the sidebar state.
 			if (persistCookie)
+				// eslint-disable-next-line unicorn/no-document-cookie -- Keep the sidebar preference available on the next server render.
 				document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
 		},
 		[setOpenProp, open, persistCookie],

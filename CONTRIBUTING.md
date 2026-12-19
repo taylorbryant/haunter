@@ -4,7 +4,7 @@ Use this guide to develop and validate changes to Haunter locally.
 
 ## Local development
 
-Install Bun 1.4.5, the version declared in `package.json`. The default setup stores
+Install Bun 1.5.0, the version declared in `package.json`. The default setup stores
 data in a local libSQL database and prints passwordless sign-in codes in the
 terminal, so you can sign in without configuring an email provider.
 
@@ -85,17 +85,28 @@ bunx --bun playwright install chromium --only-shell
 On Linux, add `--with-deps` for browser system dependencies. If Chromium cannot
 start its sandbox, see the [canvas renderer guidance](docs/collaboration.md#canvas-rendering-on-the-same-worker).
 
+Use Bun's built-in tools from the repository root for both the app and the CLI.
+The rules and formatter settings live in [bunfig.toml](bunfig.toml).
+
+| Command | Purpose |
+| --- | --- |
+| `bun fmt` | Format code in place using tabs |
+| `bun fmt --check` | Check formatting without writing files |
+| `bun run lint` | Check code, including React hooks, accessibility, and unhandled promises |
+| `bun run typecheck` | Run Bun's incremental type checker |
+
 Run the full validation loop after making changes:
 
 ```bash
 bun beignet check
+bun fmt --check
 ```
 
-The command runs Beignet's dependency-direction lint and strict doctor checks,
-then the app's Biome lint, type check, and tests. Every check runs even when an
-earlier check fails. Use `bun run format` to apply Biome formatting.
+Beignet checks dependency direction and runs its strict doctor checks, then
+runs the app's lint, type check, and tests. Every check runs even when an
+earlier check fails. Next.js also runs TypeScript during the production build.
 
-CI runs the same command, alongside production canvas-renderer and packaged-Yjs
+CI runs the same commands, alongside production canvas-renderer and packaged-Yjs
 verification.
 
 For CLI changes, also run the standalone package checks and npm package

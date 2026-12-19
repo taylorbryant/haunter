@@ -87,7 +87,7 @@ export function TldrawWithFonts({
 	// viewport and overlay canvas in one frame, so waiting for that throttle can
 	// leave stale pen/selection pixels on screen even though the store already
 	// removed them. Measure immediately, then once more after layout has painted.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: layoutKey is an intentional invalidation signal from the surrounding shell.
+	// The shell changes layoutKey when the canvas needs a new measurement.
 	useLayoutEffect(() => {
 		const editor = editorRef.current;
 		if (!editor) return;

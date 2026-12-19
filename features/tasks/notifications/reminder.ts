@@ -3,7 +3,6 @@ import type { AppContext } from "@/app-context";
 import type { PendingPushNotification } from "@/features/notifications/ports";
 import { TaskReminderNotificationPayloadSchema } from "@/features/notifications/schemas";
 import { defineNotification } from "@/lib/notifications";
-import { shouldCreateTaskReminder } from "../lib/reminder-time";
 
 export {
 	shouldCreateTaskReminder,

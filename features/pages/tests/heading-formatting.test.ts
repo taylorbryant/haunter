@@ -21,7 +21,7 @@ beforeAll(async () => {
 	document.elementsFromPoint = () => [];
 	// Keep the editor and its plugins on the same ProseMirror view classes.
 	const view = await import("prosemirror-view");
-	mock.module("@tiptap/pm/view", () => view);
+	await mock.module("@tiptap/pm/view", () => view);
 	({ BlockNoteEditor } = await import("@blocknote/core"));
 	({ blocksToYDoc, withCollaboration } = await import("@blocknote/core/yjs"));
 	({ editorSchema } = await import("../components/editor/schema"));

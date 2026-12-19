@@ -6,7 +6,7 @@ import {
 	normalizeCanvasSnapshot,
 	canvasFingerprint,
 } from "../lib/document";
-export function canvasShape(id = "shape:one"): TLShape {
+function canvasShape(id = "shape:one"): TLShape {
 	return {
 		id,
 		typeName: "shape",
