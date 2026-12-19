@@ -37,12 +37,7 @@ function formatList(items: readonly string[]): string {
 }
 
 type Phase =
-	| "review"
-	| "working"
-	| "approved"
-	| "denied"
-	| "failed"
-	| "remember-failed";
+	"review" | "working" | "approved" | "denied" | "failed" | "remember-failed";
 
 async function decideCapabilityRequest(body: {
 	approval_id: string;
@@ -334,7 +329,7 @@ export function ApproveAgentCard({
 						{agent.currentPermissionProfile === "ask"
 							? "Choose access"
 							: agent.currentPermissionProfile ===
-									agent.minimumPermissionProfile
+								  agent.minimumPermissionProfile
 								? "Confirm access"
 								: "Upgrade access"}
 					</legend>

@@ -425,14 +425,12 @@ test("MCP HTTP exposes table operations and Markdown page creation reads back as
 		const tools = await call(1, "tools/list", {});
 		expect(JSON.stringify(tools.result)).toContain("update_table_cell");
 		expect(JSON.stringify(tools.result)).toContain("insert_table_column");
-		const created = z
-			.object({ pageId: z.uuid() })
-			.parse(
-				await f.execute("create_page", {
-					title: "Comparison",
-					markdown: "| Option | Status |\n| --- | --- |\n| One | Ready |",
-				}),
-			);
+		const created = z.object({ pageId: z.uuid() }).parse(
+			await f.execute("create_page", {
+				title: "Comparison",
+				markdown: "| Option | Status |\n| --- | --- |\n| One | Ready |",
+			}),
+		);
 		const body = PageDocumentOutputSchema.parse(
 			await f.execute("read_page", {
 				pageId: created.pageId,

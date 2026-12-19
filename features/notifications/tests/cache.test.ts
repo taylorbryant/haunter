@@ -105,9 +105,9 @@ test.each(["read", "read-all", "remove"] as const)(
 			await pending;
 			await invalidateNotifications(queryClient);
 			expect(fetches).toBe(2);
-			expect(queryClient.getQueryData<ListNotificationsOutput>(queryKey)).toEqual(
-				fresh,
-			);
+			expect(
+				queryClient.getQueryData<ListNotificationsOutput>(queryKey),
+			).toEqual(fresh);
 		} finally {
 			unsubscribe();
 			queryClient.clear();

@@ -50,8 +50,8 @@ const webPushProvider = createProvider({
 	setup({ ports }) {
 		const configured = Boolean(
 			env.WEB_PUSH_PUBLIC_KEY &&
-				env.WEB_PUSH_PRIVATE_KEY &&
-				env.WEB_PUSH_SUBJECT,
+			env.WEB_PUSH_PRIVATE_KEY &&
+			env.WEB_PUSH_SUBJECT,
 		);
 		return {
 			ports: {

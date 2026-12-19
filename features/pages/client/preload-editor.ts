@@ -25,9 +25,8 @@ export function warmNewPage() {
 export async function preloadCreatedPageDocument(page: PageMeta) {
 	const url = process.env.NEXT_PUBLIC_COLLABORATION_URL;
 	if (typeof window === "undefined" || !url) return;
-	const { acquirePageDocument } = await import(
-		"@/features/documents/client/session"
-	);
+	const { acquirePageDocument } =
+		await import("@/features/documents/client/session");
 	const { release } = acquirePageDocument({
 		userId: page.userId,
 		workspaceId: page.workspaceId,

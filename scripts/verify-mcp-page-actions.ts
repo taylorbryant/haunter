@@ -297,8 +297,12 @@ try {
 		.getByRole("button", { name: "Move to trash", exact: true })
 		.click();
 	await expect(title).toHaveCount(0);
-	await expect(workspace.getByRole("dialog", { name: "Move to trash?", exact: true })).toHaveCount(0);
-	await expect(workspace.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+	await expect(
+		workspace.getByRole("dialog", { name: "Move to trash?", exact: true }),
+	).toHaveCount(0);
+	await expect(
+		workspace.getByRole("heading", { name: "Home", exact: true }),
+	).toBeVisible();
 	console.log(
 		"PASS: moving the open page to trash saves first and returns to Home inside the panel",
 	);

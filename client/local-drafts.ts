@@ -90,8 +90,7 @@ const indexedDbBackend: LocalDraftBackend = {
 		const database = getDraftDatabase();
 		return database.transaction("rw", database.drafts, async () => {
 			const current = (await database.drafts.get(key)) as
-				| LocalDraft<T>
-				| undefined;
+				LocalDraft<T> | undefined;
 			if (!current) return null;
 			if (current.writeId === savedWriteId) {
 				await database.drafts.delete(key);

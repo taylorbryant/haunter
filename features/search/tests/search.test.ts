@@ -289,7 +289,8 @@ describe("workspace search", () => {
 		// Observe extra projection writes from the compatibility triggers. The new
 		// repository must skip them even when only geometry changes, not the text.
 		await f.client.execute("CREATE TABLE projection_writes (canvas_id TEXT)");
-		await f.client.execute(`CREATE TRIGGER observe_projection AFTER UPDATE OF search_content ON canvases
+		await f.client
+			.execute(`CREATE TRIGGER observe_projection AFTER UPDATE OF search_content ON canvases
    WHEN NEW.search_projection_version = OLD.search_projection_version
    BEGIN INSERT INTO projection_writes VALUES (NEW.id); END`);
 		const canvas = await f.canvas("Drawing");
@@ -340,20 +341,18 @@ describe("workspace search", () => {
 		// Older inserts rely on the default projection version too.
 		const oldId = crypto.randomUUID();
 		const now = new Date().toISOString();
-		await f.db
-			.insert(schema.canvases)
-			.values({
-				id: oldId,
-				userId: "reader",
-				workspaceId: "a",
-				title: "Old worker drawing",
-				snapshot: JSON.stringify({
-					store: { "shape:old": textShape("shape:old", "Legacy insert") },
-				}),
-				snapshotUpdatedAt: now,
-				createdAt: now,
-				updatedAt: now,
-			});
+		await f.db.insert(schema.canvases).values({
+			id: oldId,
+			userId: "reader",
+			workspaceId: "a",
+			title: "Old worker drawing",
+			snapshot: JSON.stringify({
+				store: { "shape:old": textShape("shape:old", "Legacy insert") },
+			}),
+			snapshotUpdatedAt: now,
+			createdAt: now,
+			updatedAt: now,
+		});
 		expect(
 			(await f.search("Legacy insert")).items.map((item) => item.id),
 		).toEqual([oldId]);

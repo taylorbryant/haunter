@@ -397,11 +397,7 @@ try {
 			);
 			const stat = (
 				key:
-					| "titleMs"
-					| "editorMs"
-					| "visibleMs"
-					| "titleInputMs"
-					| "bodyInputMs",
+					"titleMs" | "editorMs" | "visibleMs" | "titleInputMs" | "bodyInputMs",
 			) => {
 				const sorted = rows.map((r) => r[key]).sort((a, b) => a - b);
 				return {

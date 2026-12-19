@@ -9,12 +9,10 @@ afterAll(uninstallTestDom);
 test("verified recovery refreshes the real Better Auth workspace and membership caches", async () => {
 	const { authClient } = await import("@/client/auth-client");
 	const { useWorkspaces } = await import("../client/use-workspaces");
-	const { SessionRecoveryProvider } = await import(
-		"@/components/session-recovery-provider"
-	);
-	const { getBrowserSessionRecovery } = await import(
-		"@/client/session-recovery"
-	);
+	const { SessionRecoveryProvider } =
+		await import("@/components/session-recovery-provider");
+	const { getBrowserSessionRecovery } =
+		await import("@/client/session-recovery");
 	const owner = {
 		id: "workspace-recovery-owner",
 		name: "Owner",

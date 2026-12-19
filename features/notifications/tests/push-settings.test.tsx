@@ -106,9 +106,8 @@ async function fixture(
 			{ preconnect: fetch.preconnect },
 		),
 	);
-	const { NotificationSettingsPanel } = await import(
-		"../components/notification-settings-panel"
-	);
+	const { NotificationSettingsPanel } =
+		await import("../components/notification-settings-panel");
 	const view = render(
 		<QueryClientProvider client={cache}>
 			<NotificationSettingsPanel />

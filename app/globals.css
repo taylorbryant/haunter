@@ -884,7 +884,7 @@
    Match only the block's own content so a nested paragraph cannot add space
    around its parent list item. Adjacent paragraph margins collapse. */
 .haunter-editor
-.bn-block-outer:has(> .bn-block > [data-content-type="paragraph"]) {
+	.bn-block-outer:has(> .bn-block > [data-content-type="paragraph"]) {
 	margin-block: 8px;
 }
 
@@ -902,7 +902,7 @@
 /* Give code cards their own breathing room, including beside compact lists.
    Margins collapse with adjacent paragraphs instead of adding together. */
 .haunter-editor
-.bn-block-outer:has(> .bn-block > [data-content-type="codeBlock"]) {
+	.bn-block-outer:has(> .bn-block > [data-content-type="codeBlock"]) {
 	margin-block: 12px;
 }
 
@@ -1501,7 +1501,7 @@ html[data-keyboard-nav="true"] .code-edit-focus-ring:has(textarea:focus) {
    while a dropdown is open so background content cannot move behind the menu.
    The portaled dropdown content remains independently scrollable. */
 html:has([data-slot="dropdown-menu-content"][data-open])
-[data-app-scroll-root] {
+	[data-app-scroll-root] {
 	overflow: hidden;
 	overscroll-behavior: none;
 	touch-action: none;

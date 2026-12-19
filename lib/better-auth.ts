@@ -123,9 +123,9 @@ const allowedAuthHosts = buildAuthAllowedHosts({
 });
 const hasDynamicAuthHosts = Boolean(
 	env.BETTER_AUTH_ALLOWED_HOSTS?.length ||
-		env.VERCEL_URL ||
-		env.VERCEL_BRANCH_URL ||
-		env.VERCEL_PROJECT_PRODUCTION_URL,
+	env.VERCEL_URL ||
+	env.VERCEL_BRANCH_URL ||
+	env.VERCEL_PROJECT_PRODUCTION_URL,
 );
 
 const databaseHooks: BetterAuthOptions["databaseHooks"] =

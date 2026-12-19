@@ -15,12 +15,7 @@ export type CanvasLibraryKind = "component" | "template";
 export type CanvasLibraryCategory = "architecture" | "wireframes";
 
 type LibraryGeo =
-	| "rectangle"
-	| "ellipse"
-	| "diamond"
-	| "hexagon"
-	| "oval"
-	| "cloud";
+	"rectangle" | "ellipse" | "diamond" | "hexagon" | "oval" | "cloud";
 type LibraryFill = "none" | "semi" | "solid";
 type LibraryDash = "solid" | "dashed" | "dotted";
 type LibrarySize = "s" | "m" | "l" | "xl";

@@ -6,8 +6,7 @@ type SocketEvent =
 	| { type: "DISCONNECTED" }
 	| { type: "FATAL"; reason: string };
 type ConnectionEvent =
-	| SocketEvent
-	| { type: "RESTART" | "RETRY" | "PAUSE" | "RESUME" | "CLOSE" };
+	SocketEvent | { type: "RESTART" | "RETRY" | "PAUSE" | "RESUME" | "CLOSE" };
 
 export function createCanvasConnection(input: {
 	getUri(): Promise<string>;

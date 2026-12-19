@@ -55,9 +55,8 @@ export const canvasEditorReadRegistry = defineAgentCapabilityRegistry([
 		input: CanvasInput,
 		output: CanvasMetadata,
 		async handle({ ctx, input }) {
-			const { getCanvasMetadataUseCase } = await import(
-				"./use-cases/get-canvas-metadata"
-			);
+			const { getCanvasMetadataUseCase } =
+				await import("./use-cases/get-canvas-metadata");
 			return canvasMetadata(
 				await getCanvasMetadataUseCase.run({
 					ctx,
@@ -74,9 +73,8 @@ export const canvasAgentCapabilities = [
 		input: InsertCanvasImageInputSchema.safeExtend(workspace),
 		output: CanvasEditOutputSchema,
 		async handle({ ctx, input: { workspaceId: _, ...input } }) {
-			const { insertCanvasImageUseCase } = await import(
-				"./use-cases/insert-canvas-image"
-			);
+			const { insertCanvasImageUseCase } =
+				await import("./use-cases/insert-canvas-image");
 			return insertCanvasImageUseCase.run({ ctx, input });
 		},
 	}),
@@ -146,9 +144,8 @@ export const canvasAgentCapabilities = [
 			),
 		}),
 		async handle({ ctx, input }) {
-			const { getCanvasNavigationUseCase } = await import(
-				"./use-cases/get-canvas-navigation"
-			);
+			const { getCanvasNavigationUseCase } =
+				await import("./use-cases/get-canvas-navigation");
 			const { favorites } = await getCanvasNavigationUseCase.run({
 				ctx,
 				input,
@@ -166,9 +163,8 @@ export const canvasAgentCapabilities = [
 		input: CanvasInput.extend({ favorite: z.boolean() }),
 		output: SetCanvasFavoriteOutputSchema,
 		async handle({ ctx, input }) {
-			const { setCanvasFavoriteUseCase } = await import(
-				"./use-cases/set-canvas-favorite"
-			);
+			const { setCanvasFavoriteUseCase } =
+				await import("./use-cases/set-canvas-favorite");
 			return setCanvasFavoriteUseCase.run({
 				ctx,
 				input: { id: input.canvasId, favorite: input.favorite },
@@ -180,9 +176,8 @@ export const canvasAgentCapabilities = [
 		input: SearchCanvasLibraryInputSchema,
 		output: SearchCanvasLibraryOutputSchema,
 		async handle({ ctx, input }) {
-			const { searchCanvasLibraryUseCase } = await import(
-				"./use-cases/search-canvas-library"
-			);
+			const { searchCanvasLibraryUseCase } =
+				await import("./use-cases/search-canvas-library");
 			return searchCanvasLibraryUseCase.run({ ctx, input });
 		},
 	}),
@@ -226,9 +221,8 @@ export const canvasAgentCapabilities = [
 			canvasRevision: z.string(),
 		}),
 		async handle({ ctx, input }) {
-			const { createCanvasBlockUseCase } = await import(
-				"./use-cases/create-canvas-block"
-			);
+			const { createCanvasBlockUseCase } =
+				await import("./use-cases/create-canvas-block");
 			return createCanvasBlockUseCase.run({
 				ctx,
 				input: {

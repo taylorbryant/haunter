@@ -3,12 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 export type PageSaveState =
-	| "loading"
-	| "saved"
-	| "pending"
-	| "saving"
-	| "error"
-	| "paused";
+	"loading" | "saved" | "pending" | "saving" | "error" | "paused";
 
 let state: PageSaveState = "saved";
 const listeners = new Set<() => void>();

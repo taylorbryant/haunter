@@ -194,14 +194,12 @@ export function editDocumentBlocks(
 					invalid("The insertion anchor must belong to the specified parent.");
 				position = group.toArray().indexOf(anchor) + 1;
 			}
-			const blocks = operation.blocks.map(
-				(block): BlockJson => ({
-					...block,
-					id: crypto.randomUUID(),
-					props: block.props ?? {},
-					children: [],
-				}),
-			);
+			const blocks = operation.blocks.map((block): BlockJson => ({
+				...block,
+				id: crypto.randomUUID(),
+				props: block.props ?? {},
+				children: [],
+			}));
 			const nodes = blocks.map(newContainer);
 			group.insert(position, nodes);
 			insertedBlockIds.push(...blocks.map((block) => block.id));

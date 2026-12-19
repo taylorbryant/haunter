@@ -17,9 +17,8 @@ export const replacePageContentUseCase = useCase
 			let blocks: BlockJson[];
 			if (input.content.format === "blocks") blocks = input.content.blocks;
 			else {
-				const { markdownToBlocks, MarkdownBlockLimitError } = await import(
-					"../lib/markdown"
-				);
+				const { markdownToBlocks, MarkdownBlockLimitError } =
+					await import("../lib/markdown");
 				try {
 					blocks = markdownToBlocks(input.content.markdown, {
 						maxBlocks: MAX_INITIAL_PAGE_CONTENT_BLOCKS,

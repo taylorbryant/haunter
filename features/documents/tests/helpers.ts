@@ -132,13 +132,11 @@ export async function seedFixtureBody(
 	content: import("@/features/content/schemas").BlockJson[],
 	reconcile = false,
 ) {
-	const { seedPageBody, projectPageBody } = await import(
-		"@/infra/documents/codec"
-	);
+	const { seedPageBody, projectPageBody } =
+		await import("@/infra/documents/codec");
 	const { eq } = await import("drizzle-orm");
-	const { extractPageSearchText } = await import(
-		"@/features/pages/lib/extract-page-text"
-	);
+	const { extractPageSearchText } =
+		await import("@/features/pages/lib/extract-page-text");
 	const doc = seedPageBody(content);
 	try {
 		const projected = projectPageBody(doc);
@@ -159,9 +157,8 @@ export async function seedFixtureBody(
 				})
 				.where(eq(schema.collaborativeDocuments.pageId, f.page.id));
 			if (reconcile) {
-				const { reconcilePageDerivations } = await import(
-					"@/features/pages/lib/apply-page-content"
-				);
+				const { reconcilePageDerivations } =
+					await import("@/features/pages/lib/apply-page-content");
 				await reconcilePageDerivations(
 					createRepositories(tx),
 					f.scope,

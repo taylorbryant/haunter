@@ -14,9 +14,8 @@ afterEach(async () => {
 });
 
 test("agent popover stays closed until clicked, attributes activity, and closes on Escape", async () => {
-	const { PageAgentPresence } = await import(
-		"@/features/agents/components/page-agent-presence"
-	);
+	const { PageAgentPresence } =
+		await import("@/features/agents/components/page-agent-presence");
 	const user = userEvent.setup({ document });
 	const view = render(<PageAgentPresence agents={[activity()]} />);
 	const trigger = view.getByRole("button", { name: "Codex · Adding content" });
@@ -35,9 +34,8 @@ test("agent popover stays closed until clicked, attributes activity, and closes 
 });
 
 test("multiple agents share one compact trigger and disappear when none remain", async () => {
-	const { PageAgentPresence } = await import(
-		"@/features/agents/components/page-agent-presence"
-	);
+	const { PageAgentPresence } =
+		await import("@/features/agents/components/page-agent-presence");
 	const user = userEvent.setup({ document });
 	const view = render(
 		<PageAgentPresence

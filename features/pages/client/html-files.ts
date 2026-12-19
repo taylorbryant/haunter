@@ -239,9 +239,8 @@ async function resolveImageUrls(content: BlockJson[], sourceUrl: string) {
 
 async function createCodeHighlighter(resolvedTheme: string | undefined) {
 	try {
-		const { getCodeTheme, getHaunterHighlighter } = await import(
-			"@/features/pages/components/editor/code-theme"
-		);
+		const { getCodeTheme, getHaunterHighlighter } =
+			await import("@/features/pages/components/editor/code-theme");
 		const theme = getCodeTheme(resolvedTheme);
 		const highlighter = await getHaunterHighlighter(resolvedTheme);
 

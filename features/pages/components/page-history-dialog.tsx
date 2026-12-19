@@ -77,8 +77,7 @@ function recoverySubtext(copy: LocalRecoveryCopy) {
 }
 
 type Selection =
-	| { type: "version"; id: string }
-	| { type: "recovery"; generation: number };
+	{ type: "version"; id: string } | { type: "recovery"; generation: number };
 
 function HistoryEntry({
 	historyKey,

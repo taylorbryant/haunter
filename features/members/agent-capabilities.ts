@@ -19,9 +19,8 @@ export const listWorkspaceMembersCapability = defineAgentCapability(
 			),
 		}),
 		async handle({ ctx, input }) {
-			const { listWorkspaceMembersUseCase } = await import(
-				"@/features/members/use-cases"
-			);
+			const { listWorkspaceMembersUseCase } =
+				await import("@/features/members/use-cases");
 			const result = await listWorkspaceMembersUseCase.run({ ctx, input });
 			return { members: result.items };
 		},
