@@ -4,7 +4,8 @@ Before building and starting the hosted Haunter app or a preview deployment,
 configure its environment using [`.env.example`](../.env.example). For local setup,
 see [Local development](../CONTRIBUTING.md#local-development).
 
-The collaboration worker uses Bun 1.5.0. Vercel Functions stay on the
+The Next.js build and start scripts run Next directly on Bun. Local development,
+CI builds, and the collaboration worker use Bun 1.5.0. Vercel Functions stay on the
 [supported `1.4.x` runtime](https://vercel.com/docs/functions/runtimes/bun).
 Keep the packaged Yjs check in CI aligned with `bunVersion` in `vercel.json`.
 

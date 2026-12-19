@@ -1,11 +1,11 @@
 # Haunter CLI
 
 Capture notes, find pages, and manage tasks in [Haunter](https://www.haunter.app)
-from your terminal. Requires Node.js 22 or later and a Haunter account.
+from your terminal. You'll need a Haunter account.
 
 ## Get started
 
-Install the CLI and sign in:
+Install the CLI with Node.js 22 or later and sign in:
 
 ```bash
 npm install -g haunter
@@ -19,6 +19,24 @@ and permissions the CLI can use. Replace `WORKSPACE_ID` with an ID from the list
 If you approve exactly one workspace, commands use it automatically.
 
 You can also run commands without a global install using `npx haunter --help`.
+
+### Standalone executable
+
+To run Haunter without installing a JavaScript runtime on the target machine,
+build it from a [source checkout](https://github.com/taylorbryant/haunter)
+on the same platform and CPU architecture using Bun 1.5.0.
+
+```bash
+cd packages/cli
+bun install --frozen-lockfile
+bun run build:standalone
+bun run verify:standalone
+./build/haunter --help
+```
+
+Copy `build/haunter` to a directory on your `PATH` and run `haunter login`.
+This optional build uses Bun's experimental compiler. It shares the npm CLI's
+configuration and credentials.
 
 ## Capture notes
 

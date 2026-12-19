@@ -6,19 +6,29 @@ environment variables. User instructions live in the [CLI README](../packages/cl
 
 ## Validate a change
 
-Use Bun 1.5.0 for development and Node.js 22 or later to verify the distributed
-executable. The CLI has its own manifest and lockfile; the root app stays private.
+Use Bun 1.5.0 for development and Node.js 22 or later to verify the npm
+executable. The CLI has its own manifest and lockfile.
 
 ```bash
 cd packages/cli
 bun install --frozen-lockfile
 bun run check
+bun run build:standalone
+bun run verify:standalone
 bun run verify:package
 ```
 
 `check` runs Bun's formatter in check mode, linter, incremental type checker,
 and tests against a disposable local OAuth/MCP server before building
 `dist/index.js`. Use `bun run format` to apply formatting.
+
+`build:standalone` uses `bun compile --trim` to produce `build/haunter` for
+the build machine's platform and CPU. The executable ignores local `.env` and
+`bunfig.toml` files. `verify:standalone` copies it into a temporary directory
+and exercises the same commands as the npm package with no runtimes on
+`PATH`. CI checks the standalone build on Linux. The npm publish step only
+includes the JavaScript build from `dist/`.
+
 `verify:package` packs the build, installs it into a temporary
 directory through npm, checks the file allowlist, and runs the Node executable
 against that server. It needs npm registry access to install dependencies but

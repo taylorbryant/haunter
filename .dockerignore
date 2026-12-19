@@ -2,6 +2,7 @@
 .next
 .canvas-runtime
 node_modules
+packages/cli
 .env
 .env.*
 *.db
