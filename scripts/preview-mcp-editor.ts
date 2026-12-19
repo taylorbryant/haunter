@@ -432,12 +432,18 @@ async function stop() {
 }
 process.once("SIGINT", () => void stop());
 process.once("SIGTERM", () => void stop());
+const next = [
+	process.execPath,
+	"--no-env-file",
+	"--bun",
+	"node_modules/next/dist/bin/next",
+];
 if (production) {
 	// The build receives the same disposable database and public worker URL as
 	// the runtime. Never inherit the developer's app environment for this proof.
 	for (const command of [
 		["bun", "--no-env-file", "scripts/build-canvas-browser.ts"],
-		["node", "node_modules/next/dist/bin/next", "build"],
+		[...next, "build"],
 	]) {
 		const child = Bun.spawn(command, {
 			env: childEnv,
@@ -461,8 +467,7 @@ children.push(
 children.push(
 	Bun.spawn(
 		[
-			"node",
-			"node_modules/next/dist/bin/next",
+			...next,
 			production ? "start" : "dev",
 			"--hostname",
 			"127.0.0.1",

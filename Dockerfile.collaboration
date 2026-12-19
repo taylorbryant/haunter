@@ -2,7 +2,7 @@ FROM oven/bun:1.5.0
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY patches ./patches
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --omit=dev
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 RUN bunx --bun playwright install --with-deps chromium --only-shell
 COPY --chown=bun:bun . .

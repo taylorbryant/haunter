@@ -120,6 +120,10 @@ It runs `server/workers/collaboration.ts` with Bun, listens on port 1234, and
 checks `/health`. Use a host that supports persistent WebSocket connections,
 TLS termination, automatic process restart, and graceful shutdown.
 
+The image installs dependencies with `bun install --frozen-lockfile --omit=dev`.
+Keep packages needed to build the canvas bundle or run the worker in
+`dependencies`. CI verifies rendering before installing development tools.
+
 Configure these values before starting the worker:
 
 | Setting | Requirement |
