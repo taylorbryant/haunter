@@ -4,6 +4,7 @@ import {
 	shouldLogStartup,
 } from "./startup-origin";
 import "@beignet/core/server-only";
+import { sanitizeError } from "@beignet/core/ports";
 import type {
 	ProviderInstrumentationPort,
 	ProviderLifecycleInstrumentationEvent,
@@ -123,7 +124,7 @@ export const getServer = createNextServerLoader(async () => {
 		routes,
 		mapUnhandledError: ({ err, ctx }) => {
 			ctx?.ports.logger.error("Unhandled API error", {
-				error: err,
+				error: sanitizeError(err),
 				requestId: ctx?.requestId,
 				environment: env.NODE_ENV,
 			});

@@ -1,5 +1,6 @@
 import "@beignet/core/server-only";
 import { createInlineNotificationsProvider } from "@beignet/core/notifications";
+import { sanitizeError } from "@beignet/core/ports";
 import { createProvider } from "@beignet/core/providers";
 import { createDevtoolsProvider } from "@beignet/devtools";
 import { createNextBestEffortWorkPort } from "@beignet/next";
@@ -35,7 +36,9 @@ const bestEffortWorkProvider = createProvider<Pick<AppPorts, "logger">>()({
 					// The standalone collaboration worker has no Next request context.
 					defer: process.env.NEXT_RUNTIME === "nodejs" ? after : (run) => run(),
 					onError: (error) =>
-						ports.logger.warn("Best-effort work failed", { error }),
+						ports.logger.warn("Best-effort work failed", {
+							error: sanitizeError(error),
+						}),
 				}),
 			},
 		};

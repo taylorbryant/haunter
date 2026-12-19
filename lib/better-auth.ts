@@ -1,4 +1,5 @@
 import { createInitializer } from "@beignet/core/providers";
+import { createBetterAuthLogger } from "@beignet/provider-auth-better-auth";
 import { agentAuth } from "@better-auth/agent-auth";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
@@ -163,6 +164,8 @@ export const getAuth = createInitializer(async () => {
 	await ensureDatabaseReady(databaseClient);
 	const authRateLimitStorage = await createAuthRateLimitStorage();
 	const auth = betterAuth({
+		// Direct auth requests can fail before the server logger is available.
+		logger: createBetterAuthLogger(),
 		// Resolve the request-specific URL for previews and multi-domain installs.
 		// Single-domain installs retain their existing static URL behavior, including
 		// support for a configured base path. Better Auth automatically adds dynamic
