@@ -95,17 +95,15 @@ export const TaskRow = memo(function TaskRow({
 				checked={task.completed}
 				disabled={!canEdit || isOptimisticTaskId(task.id) || pending}
 				className={cn(
-					"mt-0.5 size-4 shrink-0 accent-primary",
+					"size-6 shrink-0 accent-primary",
 					canEdit &&
 						!isOptimisticTaskId(task.id) &&
 						!pending &&
 						"cursor-pointer",
 				)}
-				aria-label={task.completed ? "Mark task open" : "Mark task done"}
+				aria-label={`${task.completed ? "Mark task open" : "Mark task done"} — ${task.title || "Untitled task"}`}
 				onChange={(event) => void onCompletion(task, event.target.checked)}
 			/>
-			{/* Stacks title over the chips on mobile; sm+ lays them out
-			    side by side on one line. */}
 			<div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
 				<div className="min-w-0 flex-1">
 					{editing ? (
@@ -118,6 +116,8 @@ export const TaskRow = memo(function TaskRow({
 							className="keyboard-focus-ring w-full rounded-sm bg-transparent text-base leading-tight outline-none [--keyboard-focus-ring-size:2px] sm:text-sm"
 							onChange={(event) => onChangeTitle(task.id, event.target.value)}
 							onKeyDown={(event) => {
+								if (event.nativeEvent.isComposing || event.keyCode === 229)
+									return;
 								if (event.key === "Enter" || event.key === "Escape") {
 									event.preventDefault();
 									renameFocus.requestReturn(event.currentTarget);
@@ -164,18 +164,18 @@ export const TaskRow = memo(function TaskRow({
 					{task.pageId ? (
 						<Link
 							href={`/w/${workspaceId}/p/${task.pageId}`}
-							className="keyboard-focus-ring flex w-fit items-center gap-1 rounded-sm text-muted-foreground text-xs hover:text-foreground [--keyboard-focus-ring-size:2px]"
+							className="keyboard-focus-ring flex min-h-6 w-fit max-w-full items-center gap-1 rounded-sm text-muted-foreground pointer-coarse:min-h-10 text-xs hover:text-strong-foreground [--keyboard-focus-ring-size:2px]"
 						>
 							<FileTextIcon className="size-3" />
-							{task.pageTitle || "Untitled"}
+							<span className="truncate">{task.pageTitle || "Untitled"}</span>
 						</Link>
 					) : null}
 				</div>
-				<div className="flex items-center gap-1 sm:shrink-0">
+				<div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 sm:max-w-[60%] sm:justify-end">
 					{compact ? null : (
 						<AssigneePicker
 							value={task.assigneeId}
-							label={task.assigneeName ?? (task.assigneeId ? "Assigned" : null)}
+							label={task.assigneeName}
 							disabled={!canEdit || isOptimisticTaskId(task.id) || pending}
 							onChange={(next, label) =>
 								void onAssignee(task, next, label ?? null)
@@ -184,6 +184,7 @@ export const TaskRow = memo(function TaskRow({
 					)}
 					{canEdit ? (
 						<DueDatePicker
+							overdue={overdue}
 							value={task.dueDate}
 							time={task.dueTime}
 							reminderOffsetMinutes={task.reminderOffsetMinutes}
@@ -196,24 +197,25 @@ export const TaskRow = memo(function TaskRow({
 								})
 							}
 							className={cn(
-								"flex shrink-0 cursor-pointer items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs",
+								"flex min-h-6 max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs pointer-coarse:min-h-10",
 								task.dueDate === null
-									? "text-muted-foreground/70 hover:bg-muted focus-visible:bg-muted aria-expanded:bg-muted"
+									? "text-strong-foreground hover:bg-muted focus-visible:bg-muted aria-expanded:bg-muted"
 									: overdue
-										? "bg-destructive/10 text-destructive"
-										: "bg-muted text-muted-foreground",
+										? "bg-destructive/10 text-danger-text"
+										: "bg-muted text-strong-foreground",
 							)}
 						/>
 					) : task.dueDate !== null ? (
 						<span
 							className={cn(
-								"flex shrink-0 items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs",
+								"flex min-h-6 max-w-full items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs pointer-coarse:min-h-10",
 								overdue
-									? "bg-destructive/10 text-destructive"
-									: "bg-muted text-muted-foreground",
+									? "bg-destructive/10 text-danger-text"
+									: "bg-muted text-strong-foreground",
 							)}
 						>
 							<CalendarIcon className="size-4 shrink-0" />
+							{overdue && "Overdue · "}
 							{formatDueDateTimeLabel(
 								task.dueDate,
 								task.dueTime,
@@ -224,21 +226,21 @@ export const TaskRow = memo(function TaskRow({
 							) : null}
 						</span>
 					) : null}
-					{task.sourceBlockId === null && canEdit ? (
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className="size-7 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-							aria-label="Delete task"
-							disabled={isOptimisticTaskId(task.id) || pending}
-							onClick={() => onDelete(task)}
-						>
-							<Trash2Icon className="size-3.5" />
-						</Button>
-					) : null}
 				</div>
 			</div>
+			{task.sourceBlockId === null && canEdit ? (
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					className="size-7 shrink-0 pointer-coarse:size-10 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+					aria-label={`Delete task — ${task.title || "Untitled task"}`}
+					disabled={isOptimisticTaskId(task.id) || pending}
+					onClick={() => onDelete(task)}
+				>
+					<Trash2Icon className="size-3.5" />
+				</Button>
+			) : null}
 		</li>
 	);
 });

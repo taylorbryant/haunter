@@ -30,7 +30,7 @@ import { gravatarUrl } from "@/lib/gravatar";
  * Passwordless sign-in. Unknown emails still receive the same OTP flow, then
  * land on a waitlist-only account after verification.
  */
-export function OtpAuthForm() {
+export function OtpAuthForm({ signUp = false }: { signUp?: boolean }) {
 	const router = useRouter();
 	const [step, setStep] = useState<"email" | "code" | "name" | "setup">(
 		"email",
@@ -178,17 +178,21 @@ export function OtpAuthForm() {
 			<CardHeader>
 				<GhostLogo className="mb-1 size-9" />
 				<CardTitle>
-					{step === "email"
-						? "Sign in"
-						: step === "code"
-							? "Enter your code"
-							: step === "name"
-								? "What should we call you?"
-								: "Finish setting up"}
+					<h1>
+						{step === "email"
+							? signUp
+								? "Create your account"
+								: "Sign in"
+							: step === "code"
+								? "Enter your code"
+								: step === "name"
+									? "What should we call you?"
+									: "Finish setting up"}
+					</h1>
 				</CardTitle>
 				<CardDescription aria-live="polite">
 					{step === "email"
-						? "We'll email you a 6-digit code — no password needed."
+						? "We'll email you a 6-digit code. New accounts join the waitlist after verification."
 						: step === "code"
 							? `We sent a code to ${email}.`
 							: step === "name"

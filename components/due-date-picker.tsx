@@ -76,6 +76,7 @@ export function DueDatePicker({
 	onChange,
 	className,
 	ariaLabel = "Due date, time, and reminder",
+	overdue = false,
 	disabled = false,
 }: {
 	value: string | null;
@@ -84,6 +85,7 @@ export function DueDatePicker({
 	onChange: (next: DueDateValue) => void;
 	className?: string;
 	ariaLabel?: string;
+	overdue?: boolean;
 	disabled?: boolean;
 }) {
 	const deviceTime = useDeviceTime();
@@ -101,6 +103,7 @@ export function DueDatePicker({
 	const [visibleMonth, setVisibleMonth] = useState<Date | undefined>(selected);
 	const accessibleName = formatDueDatePickerAccessibleName({
 		action: ariaLabel,
+		overdue,
 		dueDate: value,
 		dueTime: time,
 		reminderOffsetMinutes,
@@ -194,7 +197,10 @@ export function DueDatePicker({
 			onFocus={preloadFields}
 		>
 			<CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
-			{value ? formatDueDateTimeLabel(value, time, today) : "Due"}
+			<span>
+				{overdue && "Overdue · "}
+				{value ? formatDueDateTimeLabel(value, time, today) : "Due"}
+			</span>
 			{value && reminderOffsetMinutes !== null ? (
 				<BellIcon className="size-3 shrink-0" aria-hidden="true" />
 			) : null}
@@ -260,6 +266,7 @@ export function DueDatePicker({
 		<Popover open={open} onOpenChange={changeOpen}>
 			<PopoverTrigger render={trigger} />
 			<PopoverContent
+				aria-label="Due date, time, and reminder"
 				className="w-auto max-w-[calc(100vw-1rem)] p-0"
 				align="end"
 			>

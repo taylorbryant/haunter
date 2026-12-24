@@ -19,9 +19,9 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getCanvasMetadataQueryOptions } from "@/features/canvases/client/queries";
 import { usePageListOptions } from "@/features/pages/client/use-page-list-options";
 import type { PageMeta } from "@/features/pages/schemas";
+import { useCachedCanvas } from "@/features/canvases/client/use-cached-canvas";
 import { useWorkspaceRouteSync } from "@/features/workspaces/client/use-workspace-route-sync";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -50,10 +50,7 @@ export function HeaderBreadcrumbs() {
 		...usePageListOptions(workspaceId ?? ""),
 		enabled: workspaceId !== null && synced,
 	});
-	const canvasQuery = useQuery({
-		...getCanvasMetadataQueryOptions(canvasId ?? ""),
-		enabled: canvasId !== null && synced,
-	});
+	const canvas = useCachedCanvas(synced ? canvasId : null, workspaceId);
 
 	if (!workspaceId || !synced) {
 		return null;
@@ -104,7 +101,7 @@ export function HeaderBreadcrumbs() {
 			</BreadcrumbItem>,
 			<BreadcrumbItem key={canvasId} className="min-w-0">
 				<BreadcrumbPage className="truncate">
-					{canvasQuery.data?.title || "Untitled"}
+					{canvas ? canvas.title || "Untitled" : "Canvas"}
 				</BreadcrumbPage>
 			</BreadcrumbItem>,
 		);

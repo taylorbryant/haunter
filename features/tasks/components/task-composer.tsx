@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkspaceLink } from "@/client/workspace-navigation";
 import { CalendarIcon, PlusIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DueDatePicker, type DueDateValue } from "@/components/due-date-picker";
@@ -20,12 +21,12 @@ import {
 import { formatDueDateTimeLabel } from "@/lib/due-date";
 import { cn } from "@/lib/utils";
 
-export type TaskSubmissionResult = { ok: true } | { ok: false; error: string };
+type TaskReceipt = { href: string; message: string };
 
-/**
- * Todoist-style inline composer: natural-language dates are highlighted in
- * the title and prefill the date chip; the chip's picker offers presets.
- */
+export type TaskSubmissionResult =
+	{ ok: true; receipt?: TaskReceipt } | { ok: false; error: string };
+
+/** Keep the native input visible while the date chip previews the parsed schedule. */
 export function TaskComposer({
 	currentUserId,
 	onSubmit,
@@ -52,6 +53,7 @@ export function TaskComposer({
 	inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
 	const errorId = useId();
+	const [receipt, setReceipt] = useState<TaskReceipt>();
 	const localInputRef = useRef<HTMLInputElement>(null);
 	const inputRef = providedInputRef ?? localInputRef;
 	const [text, setText] = useState("");
@@ -70,7 +72,7 @@ export function TaskComposer({
 	}, [assigneeTouched, currentUserId]);
 
 	// The date parser arrives on demand. Until it does, the text is a plain
-	// title; the next render after it loads highlights any date phrase.
+	// title; once loaded, the date chip previews the schedule.
 	const [parser, setParser] = useState(getLoadedTaskInputParser);
 	const ensureParser = useCallback(() => {
 		if (parser) return;
@@ -105,6 +107,7 @@ export function TaskComposer({
 	async function submit() {
 		if (!title || pending) return;
 		setError(null);
+		setReceipt(undefined);
 		setPending(true);
 		onPendingChange?.(true);
 		const submitAssigneeId =
@@ -153,6 +156,7 @@ export function TaskComposer({
 			onPendingChange?.(false);
 		}
 		if (result.ok) {
+			setReceipt(result.receipt);
 			if (!clearsOptimistically) {
 				setText("");
 				setManualDue(undefined);
@@ -176,6 +180,7 @@ export function TaskComposer({
 
 	function changeText(next: string) {
 		setText(next);
+		if (receipt) setReceipt(undefined);
 		if (error) setError(null);
 	}
 
@@ -192,41 +197,33 @@ export function TaskComposer({
 	if (mode === "compact") {
 		return (
 			<div className="border-b py-2">
-				<div className="flex min-w-0 items-center gap-2">
+				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 					<div className="relative min-w-0 flex-1">
-						{activeMatch ? (
-							<div
-								aria-hidden
-								className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre font-medium text-base text-foreground leading-6 sm:text-sm"
-							>
-								{text.slice(0, activeMatch.index)}
-								<span className="-mx-0.5 rounded-sm bg-primary/10 px-0.5 py-0.5">
-									{activeMatch.text}
-								</span>
-								{text.slice(activeMatch.index + activeMatch.text.length)}
-							</div>
-						) : null}
 						<input
 							ref={inputRef}
-							disabled={pending}
+							readOnly={pending}
 							value={text}
 							placeholder="Add a task for today…"
 							onFocus={ensureParser}
 							aria-label="Add a task"
 							aria-invalid={error ? true : undefined}
 							aria-describedby={error ? errorId : undefined}
-							className={cn(
-								"keyboard-focus-ring relative w-full rounded-sm bg-transparent font-medium text-base leading-6 outline-none [--keyboard-focus-ring-size:2px] placeholder:text-muted-foreground sm:text-sm",
-								activeMatch && "text-transparent caret-foreground",
-							)}
+							className="keyboard-focus-ring w-full rounded-sm bg-transparent font-medium text-base leading-6 outline-none [--keyboard-focus-ring-size:2px] placeholder:text-muted-foreground sm:text-sm"
 							onChange={(event) => changeText(event.target.value)}
 							onKeyDown={(event) => {
+								if (event.nativeEvent.isComposing || event.keyCode === 229)
+									return;
 								if (event.key === "Enter") void submit();
 							}}
 						/>
 					</div>
 					{dueDate ? (
-						<span className="hidden shrink-0 items-center gap-1 text-muted-foreground text-xs sm:flex">
+						<span
+							className={cn(
+								"flex items-center gap-1 text-muted-foreground text-xs max-sm:order-last max-sm:basis-full",
+								!activeMatch && "max-sm:hidden",
+							)}
+						>
 							<CalendarIcon className="size-3.5" aria-hidden="true" />
 							{dueDate === defaultDueDate && dueTime === null
 								? "Today"
@@ -243,6 +240,19 @@ export function TaskComposer({
 					>
 						<PlusIcon />
 					</Button>
+				</div>
+				<div role="status" className="text-sm">
+					{receipt && (
+						<div className="flex flex-wrap items-center gap-x-2 pt-1">
+							{receipt.message}
+							<WorkspaceLink
+								className="inline-flex min-h-8 items-center font-medium underline underline-offset-4"
+								href={receipt.href}
+							>
+								View task
+							</WorkspaceLink>
+						</div>
+					)}
 				</div>
 				{error ? (
 					<p
@@ -287,24 +297,6 @@ export function TaskComposer({
 		>
 			<div className={cn("flex flex-col gap-2", mode !== "dialog" && "p-3")}>
 				<div className="relative">
-					{activeMatch ? (
-						// Mirror behind a transparent-text input renders the
-						// Todoist-style highlight on the matched date phrase.
-						<div
-							aria-hidden
-							className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre font-medium text-base text-foreground leading-6 sm:text-sm"
-						>
-							{text.slice(0, activeMatch.index)}
-							{/* Padding must be cancelled by negative margin so glyphs never
-							    shift (the mirror stays caret-aligned with the input). The
-							    pill and its gap to neighboring words share one space char
-							    (~4.5px): a 2px overhang leaves a ~2.5px visible gap. */}
-							<span className="-mx-0.5 rounded-sm bg-primary/10 px-0.5 py-0.5">
-								{activeMatch.text}
-							</span>
-							{text.slice(activeMatch.index + activeMatch.text.length)}
-						</div>
-					) : null}
 					<input
 						ref={inputRef}
 						disabled={pending}
@@ -317,12 +309,11 @@ export function TaskComposer({
 						aria-label="Task name"
 						aria-invalid={error ? true : undefined}
 						aria-describedby={error ? errorId : undefined}
-						className={cn(
-							"keyboard-focus-ring relative w-full rounded-sm bg-transparent font-medium text-base leading-6 outline-none [--keyboard-focus-ring-size:2px] placeholder:text-muted-foreground sm:text-sm",
-							activeMatch && "text-transparent caret-foreground",
-						)}
+						className="keyboard-focus-ring w-full rounded-sm bg-transparent font-medium text-base leading-6 outline-none [--keyboard-focus-ring-size:2px] placeholder:text-muted-foreground sm:text-sm"
 						onChange={(event) => changeText(event.target.value)}
 						onKeyDown={(event) => {
+							if (event.nativeEvent.isComposing || event.keyCode === 229)
+								return;
 							if (event.key === "Enter") void submit();
 							if (event.key === "Escape" && !pending) onCancel?.();
 						}}
@@ -333,10 +324,9 @@ export function TaskComposer({
 						{error}
 					</p>
 				) : null}
-				<div className="flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-1.5">
 					<AssigneePicker
 						value={assigneeId}
-						label={assigneeId ? "Assigned" : null}
 						disabled={pending}
 						onChange={(next) => {
 							setAssigneeTouched(true);

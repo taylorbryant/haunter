@@ -301,7 +301,24 @@ export class PageDocumentSession {
 						: await this.requestSession();
 				if (!current()) throw new Error("Document session changed");
 				if (result.generation !== generation) {
+					// The initial HTTP grant has not been sent to a socket. If it
+					// names a newer generation, let the replacement provider consume
+					// it once after the normal archive and restore checks complete.
+					// Pause, refresh, expiry and destruction still discard the grant.
+					if (
+						initial &&
+						warm === result &&
+						result.generation > generation &&
+						!this.generationChange
+					) {
+						this.initialGrant = initial;
+					}
 					await this.changeGeneration(result.generation);
+					if (
+						this.initialGrant === initial &&
+						this.snapshot.generation !== result.generation
+					)
+						this.initialGrant = undefined;
 					throw new Error("Document session changed");
 				}
 				return result.token;

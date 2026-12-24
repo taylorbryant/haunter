@@ -224,6 +224,13 @@ test("pending searches offer only matching recent pages and yield to the server 
 	const view = render(wrapper(client()));
 	const user = userEvent.setup({ document });
 	await view.findByText("Shopping list");
+	for (const name of ["Tasks", "Canvases"]) {
+		await user.click(view.getByRole("button", { name }));
+		expect(view.queryByText("Shopping list")).toBeNull();
+		expect(view.getByText(/Type at least 2 characters/)).toBeTruthy();
+	}
+	await user.click(view.getByRole("button", { name: "All" }));
+	expect(view.getByText("Shopping list")).toBeTruthy();
 	await user.type(view.getByRole("combobox"), "LAUNCH");
 	expect(view.getByText("Matching recent pages")).toBeTruthy();
 	expect(view.getByRole("option", { name: /Launch notes/ })).toBeTruthy();

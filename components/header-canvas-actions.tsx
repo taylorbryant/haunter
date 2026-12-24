@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
-	getCanvasMetadataQueryOptions,
 	invalidateCanvasList,
 	invalidateCanvasNavigation,
 	setCanvasTitleInCache,
@@ -41,6 +40,7 @@ import {
 import { useCanvasFavorite } from "@/features/canvases/client/use-canvas-favorite";
 import { CANVAS_TITLE_MAX_LENGTH } from "@/features/canvases/schemas";
 import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
+import { useCachedCanvas } from "@/features/canvases/client/use-cached-canvas";
 import { useWorkspaceRouteSync } from "@/features/workspaces/client/use-workspace-route-sync";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -60,15 +60,12 @@ export function HeaderCanvasActions() {
 	const canEdit = useCanEditWorkspace();
 	const isMobile = useIsMobile();
 	const saveState = useCanvasSaveState(canvasId);
-	const canvasQuery = useQuery({
-		...getCanvasMetadataQueryOptions(canvasId ?? ""),
-		enabled: canvasId !== null && synced,
-	});
+	const canvas = useCachedCanvas(synced ? canvasId : null, workspaceId);
 	const navigationQuery = useQuery({
 		...useCanvasNavigationOptions(workspaceId ?? ""),
-		enabled: workspaceId !== null && canvasId !== null && synced,
+		enabled: Boolean(canvas),
 	});
-	const favorite = useCanvasFavorite(workspaceId ?? "", canvasQuery.data);
+	const favorite = useCanvasFavorite(workspaceId ?? "", canvas);
 	const updateMutation = useMutation({
 		...updateCanvasMutationOptions(),
 		meta: { errorMode: "inline" },
@@ -86,11 +83,20 @@ export function HeaderCanvasActions() {
 		setRenameError(null);
 	}, [canvasId, workspaceId]);
 
-	if (!canvasId || !workspaceId || !synced) return null;
+	if (
+		!canvasId ||
+		!workspaceId ||
+		!synced ||
+		!canvas ||
+		!saveState ||
+		saveState === "loading" ||
+		saveState === "unavailable"
+	)
+		return null;
 	const activeCanvasId = canvasId;
 
 	function startRename() {
-		setRenameValue(canvasQuery.data?.title ?? "");
+		setRenameValue(canvas?.title ?? "");
 		setRenameError(null);
 		setRenameOpen(true);
 	}
@@ -99,7 +105,7 @@ export function HeaderCanvasActions() {
 		event.preventDefault();
 		const normalizedTitle = renameValue.trim();
 		if (!canEdit || !normalizedTitle || updateMutation.isPending) return;
-		if (normalizedTitle === canvasQuery.data?.title) {
+		if (normalizedTitle === canvas?.title) {
 			setRenameOpen(false);
 			return;
 		}
@@ -143,9 +149,7 @@ export function HeaderCanvasActions() {
 				className="shrink-0 text-muted-foreground"
 				aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
 				title={isFavorite ? "Remove from favorites" : "Add to favorites"}
-				disabled={
-					!canvasQuery.data || !navigationQuery.data || favorite.isPending
-				}
+				disabled={!navigationQuery.data || favorite.isPending}
 				onClick={() => favorite.toggle(!isFavorite)}
 			>
 				<StarIcon className={isFavorite ? "fill-current" : undefined} />

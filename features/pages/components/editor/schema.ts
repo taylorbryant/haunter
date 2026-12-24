@@ -252,6 +252,7 @@ const codeBlockSpec: typeof baseCodeBlockSpec = {
 			);
 			header.style.setProperty("gap", "8px");
 			if (languageSelect) {
+				languageSelect.setAttribute("aria-label", "Code language");
 				languageSelect.style.setProperty("position", "static");
 				languageSelect.style.setProperty("opacity", "1");
 				languageSelect.style.setProperty("max-width", "min(220px, 60%)");

@@ -28,7 +28,7 @@ page.on("request", (request) => {
 });
 const app = page.frameLocator("#app");
 const workspace = app.frameLocator("#real-editor");
-const body = workspace.getByRole("textbox", { name: "", exact: true });
+const body = workspace.getByRole("textbox", { name: "Page body", exact: true });
 const title = workspace.getByRole("textbox", {
 	name: "Page title",
 	exact: true,
@@ -105,7 +105,10 @@ try {
 	await saved();
 	const parentId = (await view()).pageId;
 	await tree(parentId)
-		.getByRole("button", { name: "Add subpage", exact: true })
+		.getByRole("button", { name: "Page actions", exact: true })
+		.click();
+	await workspace
+		.getByRole("menuitem", { name: "Add subpage", exact: true })
 		.click();
 	await waitView({ title: "Untitled" });
 	await title.fill(childName);

@@ -94,11 +94,13 @@ function setup(width = 1024) {
 						<CreateDialogProvider workspaceId="a">
 							<CreationButtons />
 							<SidebarTrigger />
-							<Sidebar>
-								<ul>
-									<SearchCommand />
-								</ul>
-							</Sidebar>
+							<SearchCommand>
+								{(trigger) => (
+									<Sidebar>
+										<ul>{trigger}</ul>
+									</Sidebar>
+								)}
+							</SearchCommand>
 						</CreateDialogProvider>
 					</DeviceTimeProvider>
 				</SidebarProvider>
@@ -185,6 +187,18 @@ async function openSearch(
 	await view.findByRole("combobox");
 	return launcher;
 }
+
+test("the keyboard shortcut opens search with the mobile sidebar closed", async () => {
+	const view = setup(390);
+	const user = userEvent.setup({ document });
+	expect(view.queryByRole("dialog", { name: "Sidebar" })).toBeNull();
+	await user.keyboard("{Control>}k{/Control}");
+	expect(
+		await view.findByRole("combobox", { name: "Search workspace" }),
+	).toBeTruthy();
+	await user.keyboard("{Escape}");
+	await waitFor(() => expect(view.queryByRole("combobox")).toBeNull());
+});
 
 test("viewers can open keyboard shortcuts without unavailable creation commands", async () => {
 	workspaceRole = "viewer";

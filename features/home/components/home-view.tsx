@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileTextIcon, ShapesIcon } from "lucide-react";
-import { WorkspaceLink as Link } from "@/client/workspace-navigation";
+import { useCreateDialog } from "@/components/create-dialog-provider";
+import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
+import { FileTextIcon, ShapesIcon, FilePlusIcon } from "lucide-react";
+import { CanvasLink } from "@/features/canvases/components/canvas-link";
 import { PageLink } from "@/features/pages/components/page-link";
 import { useState } from "react";
 import { useDeviceTime } from "@/components/device-time-provider";
@@ -41,7 +43,7 @@ function HomeNavigationList({
 	return (
 		<ul className="flex list-none flex-col divide-y">
 			{items.map((item) => {
-				const ItemLink = item.kind === "page" ? PageLink : Link;
+				const ItemLink = item.kind === "page" ? PageLink : CanvasLink;
 				return (
 					<li key={`${item.kind}:${item.id}`} className="text-base sm:text-sm">
 						<ItemLink
@@ -84,6 +86,8 @@ function HomeNavigationList({
 
 export function HomeView({ workspaceId }: { workspaceId: string }) {
 	const deviceTime = useDeviceTime();
+	const { openCreatePage } = useCreateDialog();
+	const canEdit = useCanEditWorkspace();
 	const [showAllFavorites, setShowAllFavorites] = useState(false);
 	const pageNavigationQuery = useQuery(usePageNavigationOptions(workspaceId));
 	const canvasNavigationQuery = useQuery(
@@ -122,6 +126,19 @@ export function HomeView({ workspaceId }: { workspaceId: string }) {
 		<WorkspaceScreen className="gap-8 sm:gap-10">
 			<WorkspaceScreenHeader
 				title="Home"
+				actions={
+					canEdit ? (
+						<Button
+							variant="outline"
+							size="sm"
+							className="min-h-10 sm:min-h-8"
+							onClick={openCreatePage}
+						>
+							<FilePlusIcon />
+							New page
+						</Button>
+					) : null
+				}
 				description={
 					deviceTime.ready ? (
 						<p>{formatHomeDate(deviceTime.today)}</p>

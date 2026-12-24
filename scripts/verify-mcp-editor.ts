@@ -65,7 +65,10 @@ try {
 	assert.equal((await context.cookies()).length, 0);
 	const app = page.frameLocator("#app");
 	const editorFrame = app.frameLocator("#real-editor");
-	const body = editorFrame.getByRole("textbox", { name: "", exact: true });
+	const body = editorFrame.getByRole("textbox", {
+		name: "Page body",
+		exact: true,
+	});
 	await body.waitFor();
 	console.log(
 		"PASS: the real editor loads under a different top-level site with no browser cookies",
@@ -250,7 +253,7 @@ try {
 	const web = await context.newPage();
 	await web.goto(`${origin}/login`);
 	await web.goto(fixture.webUrl);
-	const webBody = web.getByRole("textbox", { name: "", exact: true });
+	const webBody = web.getByRole("textbox", { name: "Page body", exact: true });
 	await webBody.getByText(panelText, { exact: true }).waitFor();
 	const webTheme = await web.locator("html").getAttribute("class");
 	const webText = `Web collaboration proof ${stamp}.`;
@@ -336,7 +339,9 @@ try {
 	await fresh.goto("http://localhost:8797/");
 	const freshApp = fresh.frameLocator("#app");
 	const freshEditor = freshApp.frameLocator("#real-editor");
-	await freshEditor.getByRole("textbox", { name: "", exact: true }).waitFor();
+	await freshEditor
+		.getByRole("textbox", { name: "Page body", exact: true })
+		.waitFor();
 	assert.equal((await freshContext.cookies()).length, 0);
 	await fresh.screenshot({
 		path: `${artifacts}/editor-cookie-free.png`,
@@ -365,7 +370,9 @@ try {
 	// Recovery requests a new credential while keeping the document identity stable.
 	const initialRenewals = renewals;
 	await recheckSession("owner");
-	await freshEditor.getByRole("textbox", { name: "", exact: true }).waitFor();
+	await freshEditor
+		.getByRole("textbox", { name: "Page body", exact: true })
+		.waitFor();
 	await fresh.waitForFunction(() => {
 		const value = document.getElementById("context")?.textContent ?? "";
 		return value.includes('"editorStatus":"ready"');

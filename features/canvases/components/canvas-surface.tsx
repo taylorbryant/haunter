@@ -330,9 +330,9 @@ function CollaborativeCanvasSurface({
 	useEffect(() => {
 		onSaveStateChange?.(
 			synced.status === "error"
-				? "error"
+				? "unavailable"
 				: synced.status === "loading"
-					? "saving"
+					? "loading"
 					: saveState,
 		);
 	}, [saveState, synced.status, onSaveStateChange]);

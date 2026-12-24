@@ -380,6 +380,24 @@ for (const width of [1024, 390]) {
 	});
 }
 
+test("collapsing the page tree moves focus to its trigger and prevents hidden stops", async () => {
+	const view = setup(1024);
+	const user = userEvent.setup({ document });
+	const link = await view.findByRole("link", { name: /Test page/ });
+	expect(link.getAttribute("aria-current")).toBe("page");
+	const trigger = view.getByRole("button", { name: "Toggle Sidebar" });
+	const panel = document.getElementById(trigger.getAttribute("aria-controls")!);
+	expect(panel?.contains(link)).toBeTrue();
+	link.focus();
+	await user.keyboard("{Control>}b{/Control}");
+	expect(trigger.getAttribute("aria-expanded")).toBe("false");
+	expect(panel?.hasAttribute("inert")).toBeTrue();
+	expect(document.activeElement === trigger).toBeTrue();
+	await user.click(trigger);
+	expect(panel?.hasAttribute("inert")).toBeFalse();
+	expect(trigger.getAttribute("aria-expanded")).toBe("true");
+});
+
 test("dropping a row moves that page into the target and keeps children outside the parent row", async () => {
 	let saved = sibling;
 	const writes: Array<{ url: string; body: unknown }> = [];

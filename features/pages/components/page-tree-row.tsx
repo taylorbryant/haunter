@@ -198,10 +198,6 @@ export function PageTreeRow({
 					}
 					isActive={active}
 					title={page.title}
-					// Two hover actions sit on the right (••• at right-6, + at
-					// right-1); the default pr-8 clearance lets text run under
-					// them, so widen it.
-					className="group-has-data-[sidebar=menu-action]/menu-item:pr-13"
 				>
 					{/* On mobile the expand chevron is always shown (no hover)
 					    and sits over this icon slot; keep the slot but hide the
@@ -334,79 +330,69 @@ export function PageTreeRow({
 					</DrawerContent>
 				</Drawer>
 			) : (
-				<>
-					<DropdownMenu>
-						<DropdownMenuTrigger
-							render={
-								<SidebarMenuAction
-									showOnHover
-									className={cn(
-										canEdit ? "right-6" : "right-1",
-										"aria-expanded:bg-muted",
-									)}
-									aria-label="Page actions"
-								/>
-							}
-						>
-							<MoreHorizontalIcon />
-						</DropdownMenuTrigger>
-						<DropdownMenuContent
-							className="w-48 rounded-lg"
-							side="right"
-							align="start"
-							finalFocus={() => {
-								// These dialogs take focus before the menu's exit animation
-								// finishes; returning to the row would steal it back.
-								if (dialogOpen) {
-									return false;
-								}
-								if (!transferringRenameFocus.current) {
-									return true;
-								}
-								transferringRenameFocus.current = false;
+				<DropdownMenu>
+					<DropdownMenuTrigger
+						render={
+							<SidebarMenuAction
+								showOnHover
+								className="right-1 aria-expanded:bg-muted"
+								aria-label="Page actions"
+							/>
+						}
+					>
+						<MoreHorizontalIcon />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent
+						className="w-48 rounded-lg"
+						side="right"
+						align="start"
+						finalFocus={() => {
+							// These dialogs take focus before the menu's exit animation
+							// finishes; returning to the row would steal it back.
+							if (dialogOpen) {
 								return false;
-							}}
+							}
+							if (!transferringRenameFocus.current) {
+								return true;
+							}
+							transferringRenameFocus.current = false;
+							return false;
+						}}
+					>
+						<DropdownMenuItem
+							disabled={favorite.disabled}
+							onClick={() => favorite.onToggle()}
 						>
-							<DropdownMenuItem
-								disabled={favorite.disabled}
-								onClick={() => favorite.onToggle()}
-							>
-								<StarIcon
-									className={favorite.selected ? "fill-current" : undefined}
-								/>
-								{favorite.selected
-									? "Remove from favorites"
-									: "Add to favorites"}
-							</DropdownMenuItem>
-							{canEdit ? (
-								<>
-									<DropdownMenuItem onClick={() => startDesktopRename()}>
-										Rename
-									</DropdownMenuItem>
-									<DropdownMenuItem onClick={() => onIcon()}>
-										Change icon
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										className="text-destructive focus:text-destructive"
-										onClick={() => onTrash()}
-									>
-										Move to trash
-									</DropdownMenuItem>
-								</>
-							) : null}
-						</DropdownMenuContent>
-					</DropdownMenu>
-					{canEdit ? (
-						<SidebarMenuAction
-							showOnHover
-							aria-label="Add subpage"
-							onClick={() => onCreate()}
-							disabled={isCreatingPage}
-						>
-							<PlusIcon />
-						</SidebarMenuAction>
-					) : null}
-				</>
+							<StarIcon
+								className={favorite.selected ? "fill-current" : undefined}
+							/>
+							{favorite.selected ? "Remove from favorites" : "Add to favorites"}
+						</DropdownMenuItem>
+						{canEdit ? (
+							<>
+								<DropdownMenuItem
+									onClick={() => onCreate()}
+									disabled={isCreatingPage}
+								>
+									<PlusIcon />
+									Add subpage
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={() => startDesktopRename()}>
+									Rename
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={() => onIcon()}>
+									Change icon
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									variant="destructive"
+									onClick={() => onTrash()}
+								>
+									Move to trash
+								</DropdownMenuItem>
+							</>
+						) : null}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			)}
 		</SidebarMenuItem>
 	);

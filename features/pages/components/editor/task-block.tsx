@@ -73,11 +73,15 @@ function TaskBlockView({
 	const readOnly = !editor.isEditable;
 	const limitedEmbed = !!embedded && !embedded.taskControls;
 	const reportSelection = embedded?.taskSelectionChanged;
+	const taskTitle = taskInlineText(block.content).slice(
+		0,
+		TASK_TITLE_MAX_LENGTH,
+	);
 	const taskSnapshot = JSON.stringify({
 		taskId: null,
 		pageId: embedded?.pageId ?? null,
 		sourceBlockId: block.id,
-		title: taskInlineText(block.content).slice(0, TASK_TITLE_MAX_LENGTH),
+		title: taskTitle,
 		completed: checked,
 		assigneeId: shownAssignee || null,
 		dueDate: due || null,
@@ -141,7 +145,8 @@ function TaskBlockView({
 			event.metaKey ||
 			event.ctrlKey ||
 			event.altKey ||
-			event.nativeEvent.isComposing
+			event.nativeEvent.isComposing ||
+			event.keyCode === 229
 		) {
 			return;
 		}
@@ -170,14 +175,17 @@ function TaskBlockView({
 			onBlur={handleBlur}
 			onKeyDownCapture={handleKeyDown}
 		>
-			<span contentEditable={false} className="mt-1 flex size-4 shrink-0">
+			<span
+				contentEditable={false}
+				className="flex size-6 shrink-0 items-center justify-center"
+			>
 				<input
 					type="checkbox"
 					checked={checked}
 					disabled={readOnly}
 					onChange={(event) => update({ checked: event.target.checked })}
-					className={`size-4 accent-primary ${readOnly ? "" : "cursor-pointer"}`}
-					aria-label={checked ? "Mark task open" : "Mark task done"}
+					className={`size-6 accent-primary ${readOnly ? "" : "cursor-pointer"}`}
+					aria-label={`${checked ? "Mark task open" : "Mark task done"} — ${taskTitle || "Untitled task"}`}
 				/>
 			</span>
 			<div
@@ -193,7 +201,7 @@ function TaskBlockView({
 				// Mobile: a full-width row below the title, left-aligned and
 				// indented past the checkbox (like the Tasks page). sm+: inline
 				// on the right of the title.
-				className="flex w-full shrink-0 items-center gap-1 pl-6 sm:ml-auto sm:w-auto sm:pl-0"
+				className="flex w-full max-w-full flex-wrap items-center gap-1 pl-8 sm:ml-auto sm:w-auto sm:pl-0"
 			>
 				{limitedEmbed ? (
 					shownAssignee ? (
@@ -202,7 +210,6 @@ function TaskBlockView({
 				) : (
 					<AssigneePicker
 						value={shownAssignee === "" ? null : shownAssignee}
-						label={shownAssignee === "" ? null : "Assigned"}
 						disabled={readOnly}
 						onChange={(next) => update({ assignee: next ?? "" })}
 					/>
@@ -210,12 +217,13 @@ function TaskBlockView({
 				{(readOnly || limitedEmbed) && due === "" ? null : readOnly ||
 				  limitedEmbed ? (
 					<span
-						className={`flex items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs ${
+						className={`flex min-h-6 max-w-full items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs pointer-coarse:min-h-10 ${
 							overdue
-								? "bg-destructive/10 text-destructive"
-								: "bg-muted text-muted-foreground"
+								? "bg-destructive/10 text-danger-text"
+								: "bg-muted text-strong-foreground"
 						}`}
 					>
+						{overdue && "Overdue · "}
 						{deviceTime.ready
 							? formatDueDateTimeLabel(
 									due,
@@ -226,6 +234,7 @@ function TaskBlockView({
 					</span>
 				) : (
 					<DueDatePicker
+						overdue={overdue}
 						value={due === "" ? null : due}
 						time={dueTime === "" ? null : dueTime}
 						reminderOffsetMinutes={
@@ -241,12 +250,12 @@ function TaskBlockView({
 										: String(next.reminderOffsetMinutes),
 							})
 						}
-						className={`flex cursor-pointer items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs ${
+						className={`flex min-h-6 max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs pointer-coarse:min-h-10 ${
 							due === ""
-								? "text-muted-foreground/70 hover:bg-muted focus-visible:bg-muted aria-expanded:bg-muted"
+								? "text-strong-foreground hover:bg-muted focus-visible:bg-muted aria-expanded:bg-muted"
 								: overdue
-									? "bg-destructive/10 text-destructive"
-									: "bg-muted text-muted-foreground"
+									? "bg-destructive/10 text-danger-text"
+									: "bg-muted text-strong-foreground"
 						}`}
 					/>
 				)}

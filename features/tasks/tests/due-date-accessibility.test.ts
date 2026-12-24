@@ -14,6 +14,19 @@ describe("due date picker accessible name", () => {
 		).toBe("Change due date, Tomorrow, 2:30 PM, 1 hour before");
 	});
 
+	it("keeps the visible overdue label together for voice control", () => {
+		expect(
+			formatDueDatePickerAccessibleName({
+				action: "Change due date",
+				dueDate: "2026-07-27",
+				today: "2026-07-28",
+				dueTime: null,
+				reminderOffsetMinutes: null,
+				overdue: true,
+			}),
+		).toStartWith("Change due date, Overdue · ");
+	});
+
 	it("describes empty, loading, and disabled states", () => {
 		expect(
 			formatDueDatePickerAccessibleName({

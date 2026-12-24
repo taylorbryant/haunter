@@ -6,15 +6,22 @@ const flushers = new Map<string, () => Promise<boolean>>();
 const saveStates = new Map<string, CanvasSaveState>();
 const saveStateListeners = new Map<string, Set<() => void>>();
 
-export type CanvasSaveState = "saved" | "saving" | "error" | "paused";
+export type CanvasSaveState =
+	"loading" | "unavailable" | "saved" | "saving" | "error" | "paused";
 
-export function setCanvasSaveState(canvasId: string, next: CanvasSaveState) {
-	if ((saveStates.get(canvasId) ?? "saved") === next) return;
-	saveStates.set(canvasId, next);
+export function setCanvasSaveState(
+	canvasId: string,
+	next: CanvasSaveState | null,
+) {
+	if ((saveStates.get(canvasId) ?? null) === next) return;
+	if (next === null) saveStates.delete(canvasId);
+	else saveStates.set(canvasId, next);
 	for (const listener of saveStateListeners.get(canvasId) ?? []) listener();
 }
 
-export function useCanvasSaveState(canvasId: string | null): CanvasSaveState {
+export function useCanvasSaveState(
+	canvasId: string | null,
+): CanvasSaveState | null {
 	return useSyncExternalStore(
 		(listener) => {
 			if (!canvasId) return () => undefined;
@@ -29,8 +36,8 @@ export function useCanvasSaveState(canvasId: string | null): CanvasSaveState {
 				if (listeners?.size === 0) saveStateListeners.delete(canvasId);
 			};
 		},
-		() => (canvasId ? (saveStates.get(canvasId) ?? "saved") : "saved"),
-		() => "saved",
+		() => (canvasId ? (saveStates.get(canvasId) ?? null) : null),
+		() => null,
 	);
 }
 

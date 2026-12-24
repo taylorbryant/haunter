@@ -206,7 +206,10 @@ for (const remount of [true, false]) {
 			const nextFilter = initialFilter === "open" ? "completed" : "open";
 			await user.click(
 				view.getByRole("checkbox", {
-					name: initialFilter === "open" ? "Mark task done" : "Mark task open",
+					name:
+						initialFilter === "open"
+							? "Mark task done — Task A"
+							: "Mark task open — Task A",
 				}),
 			);
 			await settle();
@@ -237,7 +240,9 @@ test("remounting a fresh task list reuses its cache", async () => {
 test("remounting a stale task list during a save preserves optimism until the write settles", async () => {
 	const { view, user, show, settle, reads, queryClient } =
 		setupFilterList("open");
-	await user.click(view.getByRole("checkbox", { name: "Mark task done" }));
+	await user.click(
+		view.getByRole("checkbox", { name: "Mark task done — Task A" }),
+	);
 	await waitFor(() =>
 		expect(view.queryByRole("button", { name: "Task A" })).toBeNull(),
 	);
@@ -357,7 +362,9 @@ function setup() {
 	async function openDelete(title: string) {
 		const row = view.getByRole("button", { name: title }).closest("li");
 		if (!row) throw new Error("Missing task row");
-		await user.click(within(row).getByRole("button", { name: "Delete task" }));
+		await user.click(
+			within(row).getByRole("button", { name: `Delete task — ${title}` }),
+		);
 	}
 	async function confirmDelete() {
 		await user.click(

@@ -593,6 +593,9 @@ const MountedHaunterEditor = memo(function MountedHaunterEditor({
 	);
 
 	const editorOptions = {
+		domAttributes: {
+			editor: { "aria-label": "Page body", "aria-multiline": "true" },
+		},
 		schema: editorSchema,
 		extensions: [syntaxHighlightingExtension],
 		resolveFileUrl: embedded

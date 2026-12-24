@@ -11,6 +11,7 @@ import {
 	type DayButton,
 	DayPicker,
 	getDefaultClassNames,
+	labelDayButton,
 	type Locale,
 	useDayPicker,
 } from "react-day-picker";
@@ -82,6 +83,11 @@ function Calendar({
 			)}
 			captionLayout={captionLayout}
 			locale={locale}
+			labels={{
+				// Keep the day number a separate word for voice control.
+				labelDayButton: (...args) =>
+					labelDayButton(...args).replace(/(\d)(?:st|nd|rd|th)\b/g, "$1"),
+			}}
 			formatters={{
 				formatMonthDropdown: (date) =>
 					date.toLocaleString(locale?.code, { month: "short" }),

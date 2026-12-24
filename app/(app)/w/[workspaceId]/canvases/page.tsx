@@ -8,6 +8,8 @@ import {
 	serverUseCaseQueryOptions,
 } from "@/lib/server-react-query";
 
+export const metadata = { title: "Canvases · Haunter" };
+
 export default async function CanvasesPage({
 	params,
 }: {

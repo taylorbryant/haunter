@@ -1,0 +1,30 @@
+diff --git a/dist/blocknote-react.js b/dist/blocknote-react.js
+--- a/dist/blocknote-react.js
++++ b/dist/blocknote-react.js
+@@ -915,12 +915,20 @@
+ function Cr() {
+ 	let [e, t] = R(br);
+ 	return et(() => {
+-		let e = document.documentElement, n = window.visualViewport, r = () => document.querySelectorAll(".bn-scroll-container"), i = () => {
+-			e.style.setProperty("--bn-vv-top", `${n?.offsetTop ?? 0}px`), e.style.setProperty("--bn-vv-left", `${n?.offsetLeft ?? 0}px`), e.style.setProperty("--bn-vv-width", `${n?.width ?? window.innerWidth}px`), e.style.setProperty("--bn-vv-height", `${n?.height ?? window.innerHeight}px`), e.style.setProperty("--bn-vv-scale", `${n?.scale ?? 1}`);
+-		}, a = (e, t) => e.toggleAttribute("data-bn-allow-pull-to-refresh", !t && e.scrollTop <= 0), o = () => {
+-			let e = br();
+-			t(e), i();
+-			for (let t of r()) a(t, e);
++		let e = document.documentElement, n = window.visualViewport, r = () => document.querySelectorAll(".bn-scroll-container"), a = (e, t) => e.toggleAttribute("data-bn-allow-pull-to-refresh", !t && e.scrollTop <= 0), o = () => {
++			// Read all layout-dependent values before changing root styles.
++			const keyboardOpen = br();
++			const top = n?.offsetTop ?? 0, left = n?.offsetLeft ?? 0;
++			const width = n?.width ?? window.innerWidth, height = n?.height ?? window.innerHeight;
++			const scale = n?.scale ?? 1;
++			const containers = Array.from(r(), node => [node, !keyboardOpen && node.scrollTop <= 0]);
++			t(keyboardOpen);
++			e.style.setProperty("--bn-vv-top", `${top}px`);
++			e.style.setProperty("--bn-vv-left", `${left}px`);
++			e.style.setProperty("--bn-vv-width", `${width}px`);
++			e.style.setProperty("--bn-vv-height", `${height}px`);
++			e.style.setProperty("--bn-vv-scale", `${scale}`);
++			for (const [node, allow] of containers) node.toggleAttribute("data-bn-allow-pull-to-refresh", allow);
+ 		};
+ 		Sr++, o(), n?.addEventListener("resize", o), n?.addEventListener("scroll", o), window.addEventListener("resize", o);
+ 		let s = (e) => {

@@ -27,7 +27,7 @@ export function WorkspaceScreenHeader({
 	actions?: ReactNode;
 }) {
 	return (
-		<header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+		<header className="flex min-w-0 flex-wrap items-start justify-between gap-4">
 			<div className="flex min-w-0 flex-col gap-1">
 				<h1 className="text-balance font-heading font-semibold text-xl">
 					{title}

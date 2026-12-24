@@ -8,6 +8,7 @@ import {
 	useEmbeddedEditor,
 	EmbeddedFeatureLink,
 } from "./embedded-editor-context";
+import { useSharedPageToken } from "@/features/shares/components/shared-page-context";
 import { usePageListOptions } from "@/features/pages/client/use-page-list-options";
 
 function MentionChip({
@@ -19,10 +20,15 @@ function MentionChip({
 }) {
 	// Shares the sidebar tree's query, so renames update mentions live.
 	const embedded = useEmbeddedEditor();
+	const shared = useSharedPageToken();
 	const pagesQuery = useQuery({
 		...usePageListOptions(workspaceId),
-		enabled: !embedded,
+		enabled: !embedded && !shared,
 	});
+	if (shared)
+		return (
+			<span className="text-muted-foreground">Linked page is private</span>
+		);
 	const page = pagesQuery.data?.items.find((item) => item.id === pageId);
 	if (embedded)
 		return <EmbeddedFeatureLink pageId={pageId} workspaceId={workspaceId} />;

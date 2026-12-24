@@ -44,7 +44,7 @@ import {
 	type TaskScope,
 	type TaskWithPage,
 } from "@/features/tasks/schemas";
-import { isDueOverdue } from "@/lib/due-date";
+import { formatDueDateTimeLabel, isDueOverdue } from "@/lib/due-date";
 import { TaskListSkeleton } from "./task-list-skeleton";
 import { TaskRow, type TaskTitleDraft as TitleDraft } from "./task-row";
 
@@ -345,8 +345,16 @@ export function TaskList({
 		input: TaskCreationInput,
 	): Promise<TaskSubmissionResult> {
 		try {
-			await mutations.create(workspaceId, input);
-			return { ok: true };
+			const task = await mutations.create(workspaceId, input);
+			if (!task.dueDate || task.dueDate === resolvedTodayDate)
+				return { ok: true };
+			return {
+				ok: true,
+				receipt: {
+					href: `/w/${workspaceId}/tasks?taskId=${task.id}`,
+					message: `Added for ${formatDueDateTimeLabel(task.dueDate, task.dueTime)}`,
+				},
+			};
 		} catch (error) {
 			return {
 				ok: false,

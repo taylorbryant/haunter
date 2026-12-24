@@ -8,7 +8,7 @@ import {
 	UserIcon,
 	XIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
 	AppearancePanel,
 	DeleteAccountPanel,
@@ -73,33 +73,74 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-function MobileSectionTabs({
+function MobileSections({
 	active,
 	onActiveChange,
 }: {
 	active: SectionId;
 	onActiveChange: (section: SectionId) => void;
 }) {
+	const prefix = useId();
 	return (
-		<div
-			className="flex min-w-0 gap-1 overflow-x-auto border-b bg-popover p-2"
-			role="tablist"
-			aria-label="Settings sections"
-		>
+		<div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-popover">
+			<div
+				className="flex flex-wrap gap-1 border-b p-2"
+				role="tablist"
+				aria-label="Settings sections"
+			>
+				{SECTIONS.map((item, index) => (
+					<Button
+						key={item.id}
+						type="button"
+						role="tab"
+						id={`${prefix}-tab-${item.id}`}
+						aria-controls={`${prefix}-panel-${item.id}`}
+						aria-selected={item.id === active}
+						tabIndex={item.id === active ? 0 : -1}
+						size="sm"
+						variant={item.id === active ? "secondary" : "ghost"}
+						className="h-11 px-2"
+						onClick={() => onActiveChange(item.id)}
+						onKeyDown={(event) => {
+							const offset =
+								event.key === "ArrowRight"
+									? 1
+									: event.key === "ArrowLeft"
+										? -1
+										: 0;
+							if (!offset && event.key !== "Home" && event.key !== "End")
+								return;
+							event.preventDefault();
+							const next =
+								SECTIONS[
+									event.key === "Home"
+										? 0
+										: event.key === "End"
+											? SECTIONS.length - 1
+											: (index + offset + SECTIONS.length) % SECTIONS.length
+								];
+							if (!next) return;
+							onActiveChange(next.id);
+							document.getElementById(`${prefix}-tab-${next.id}`)?.focus();
+						}}
+					>
+						<item.icon />
+						{item.label}
+					</Button>
+				))}
+			</div>
 			{SECTIONS.map((item) => (
-				<Button
+				<div
 					key={item.id}
-					type="button"
-					role="tab"
-					aria-selected={item.id === active}
-					size="sm"
-					variant={item.id === active ? "secondary" : "ghost"}
-					className="h-11 shrink-0 px-3"
-					onClick={() => onActiveChange(item.id)}
+					role="tabpanel"
+					id={`${prefix}-panel-${item.id}`}
+					aria-labelledby={`${prefix}-tab-${item.id}`}
+					hidden={item.id !== active}
+					tabIndex={0}
+					className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
 				>
-					<item.icon />
-					{item.label}
-				</Button>
+					{item.id === active && <item.panel />}
+				</div>
 			))}
 		</div>
 	);
@@ -127,12 +168,7 @@ export function SettingsDialog({
 							Account settings
 						</DrawerDescription>
 					</DrawerHeader>
-					<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-popover">
-						<MobileSectionTabs active={active} onActiveChange={setActive} />
-						<div className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-							<Panel />
-						</div>
-					</div>
+					<MobileSections active={active} onActiveChange={setActive} />
 				</DrawerContent>
 			</Drawer>
 		);

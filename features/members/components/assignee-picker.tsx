@@ -23,51 +23,39 @@ function initials(text: string) {
 }
 
 function AssigneeChip({
-	label,
-	avatarLabel,
-	image,
+	assigned,
+	name,
 }: {
-	label: string | null;
-	avatarLabel?: string | null;
-	image?: string | null;
+	assigned: boolean;
+	name: string | null;
 }) {
-	return label ? (
-		<span className="flex items-center gap-1">
-			<Avatar className="size-4 rounded-full bg-primary/15 text-[9px] text-primary">
-				<AvatarImage src={image ?? undefined} alt="" />
-				<AvatarFallback className="bg-transparent font-medium text-[8px] text-inherit leading-none">
-					{initials(avatarLabel || label)}
-				</AvatarFallback>
-			</Avatar>
-			<span className="max-w-24 truncate">{label}</span>
-		</span>
-	) : (
-		<span className="flex items-center gap-1">
-			<CircleUserRoundIcon className="size-3" />
-			Assign
-		</span>
-	);
-}
-
-function ResolvedAssigneeChip({ value }: { value: string | null }) {
-	const currentUser = useCurrentUser();
-	const orgQuery = useWorkspaceMembers();
-	const members = orgQuery.data?.items ?? [];
-	const current = members.find((member) => member.userId === value) ?? null;
-	const label = current
-		? current.name || current.email || "Member"
-		: value
-			? "Assigned"
-			: null;
-	const currentUserLabel =
-		value === currentUser?.id ? currentUser.name || currentUser.email : null;
-
+	if (!assigned)
+		return (
+			<span className="flex items-center gap-1">
+				<CircleUserRoundIcon className="size-3" />
+				Assign
+			</span>
+		);
+	if (!name)
+		return (
+			<span>
+				Assigned<span className="sr-only"> to a workspace member</span>
+			</span>
+		);
 	return (
-		<AssigneeChip
-			label={label}
-			avatarLabel={currentUserLabel}
-			image={current?.image ?? null}
-		/>
+		<span className="flex min-w-0 items-center gap-1">
+			<Avatar
+				aria-hidden="true"
+				className="size-4 rounded-full bg-primary/15 text-strong-foreground"
+			>
+				<AvatarFallback
+					data-initials={initials(name)}
+					className="bg-transparent font-medium text-[8px] text-inherit leading-none before:content-[attr(data-initials)]"
+				/>
+			</Avatar>
+			<span className="sr-only">Assigned to </span>
+			<span className="max-w-24 truncate">{name}</span>
+		</span>
 	);
 }
 
@@ -100,7 +88,10 @@ function AssigneePickerContent({
 							onClose();
 						}}
 					>
-						<Avatar className="size-5 rounded-full bg-primary/15 text-[10px] text-primary">
+						<Avatar
+							aria-hidden="true"
+							className="size-5 rounded-full bg-primary/15 text-[10px] text-strong-foreground"
+						>
 							<AvatarImage src={member.image ?? undefined} alt="" />
 							<AvatarFallback className="bg-transparent font-medium text-[9px] text-inherit leading-none">
 								{initials(name)}
@@ -150,21 +141,24 @@ export function AssigneePicker({
 	const currentUser = useCurrentUser();
 	const currentUserLabel =
 		value === currentUser?.id ? currentUser.name || currentUser.email : null;
-	const chip =
-		label !== undefined ? (
-			<AssigneeChip label={label} avatarLabel={currentUserLabel} />
-		) : (
-			<ResolvedAssigneeChip value={value} />
-		);
-	const ariaLabel =
-		currentUserLabel ?? label ?? (value ? "Assigned" : "Assign");
+	// Use names already available from a task, session, or explicit selection.
+	// Opening a form or reading a shared page must not fetch the member list.
+	const [pick, setPick] = useState<{ id: string; name: string } | null>(null);
+	const chip = (
+		<AssigneeChip
+			assigned={value !== null}
+			name={
+				label || currentUserLabel || (pick?.id === value ? pick.name : null)
+			}
+		/>
+	);
 
 	if (disabled) {
 		// Viewers: show who owns it, nothing clickable; hide when unassigned.
 		return value !== null ? (
 			<span
 				className={cn(
-					"flex shrink-0 items-center rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground text-xs",
+					"flex min-h-6 max-w-full items-center rounded-md pointer-coarse:min-h-10 bg-muted px-1.5 py-0.5 text-strong-foreground text-xs",
 					className,
 				)}
 			>
@@ -179,16 +173,13 @@ export function AssigneePicker({
 				render={
 					<button
 						type="button"
-						aria-label={
-							ariaLabel === "Assign" ? "Assign" : `Assigned to ${ariaLabel}`
-						}
 						className={cn(
-							"flex shrink-0 cursor-pointer items-center rounded-md px-1.5 py-0.5 text-xs",
+							"flex min-h-6 max-w-full cursor-pointer items-center rounded-md pointer-coarse:min-h-10 px-1.5 py-0.5 text-xs",
 							value !== null
-								? "bg-muted text-muted-foreground"
+								? "bg-muted text-strong-foreground"
 								: // Touch devices have no hover to reveal the affordance, so
 									// keep it visible there (pointer-coarse).
-									"text-muted-foreground/50 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100 [.haunter-task:hover_&]:opacity-100",
+									"text-strong-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100 [.haunter-task:hover_&]:opacity-100",
 							className,
 						)}
 					/>
@@ -199,7 +190,10 @@ export function AssigneePicker({
 			{open ? (
 				<AssigneePickerContent
 					value={value}
-					onChange={onChange}
+					onChange={(id, name) => {
+						setPick(id && name ? { id, name } : null);
+						onChange(id, name);
+					}}
 					onClose={() => setOpen(false)}
 				/>
 			) : null}

@@ -74,10 +74,16 @@ function ReadOnlyPageTitleField({ title }: { title: string }) {
 }
 
 export function PageTitleField(props: PageTitleFieldProps) {
-	if (props.readOnly || !props.currentUserId) {
-		return <ReadOnlyPageTitleField title={props.page.title} />;
-	}
-	return <EditablePageTitleField {...props} />;
+	return (
+		<>
+			<h1 className="sr-only">{props.page.title || "Untitled"}</h1>
+			{props.readOnly || !props.currentUserId ? (
+				<ReadOnlyPageTitleField title={props.page.title} />
+			) : (
+				<EditablePageTitleField {...props} />
+			)}
+		</>
+	);
 }
 
 function EditablePageTitleField({
@@ -207,6 +213,7 @@ function EditablePageTitleField({
 	});
 
 	function handleTitleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 		if (event.key !== "Enter") return;
 		event.preventDefault();
 		if (

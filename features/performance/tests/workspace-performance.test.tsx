@@ -59,6 +59,7 @@ test("an editor visible before the collector loads keeps its original readiness 
 			configurable: true,
 		});
 		document.dispatchEvent(new Event("visibilitychange"));
+		document.dispatchEvent(new Event("visibilitychange"));
 		await waitFor(() => expect(sent).toHaveLength(1));
 		expect(sent[0]).toMatchObject({ editableMs: 250, blocks: "under100" });
 	} finally {
