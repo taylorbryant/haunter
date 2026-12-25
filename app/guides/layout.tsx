@@ -28,7 +28,7 @@ export default function GuidesLayout({ children }: { children: ReactNode }) {
 			>
 				Skip to content
 			</a>
-			<PublicPageHeader section="guides" />
+			<PublicPageHeader showChangelog />
 			<div className={publicPageContainerClassName}>
 				<HelpNavigation mobile />
 				<div className="grid gap-12 py-10 sm:py-14 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">

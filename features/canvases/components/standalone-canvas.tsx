@@ -1,9 +1,9 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { WorkspaceLink } from "@/client/workspace-navigation";
 import { Button } from "@/components/ui/button";
-import CanvasSurface from "./canvas-surface";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef } from "react";
 import {
 	getCanvasMetadataQueryOptions,
@@ -15,6 +15,18 @@ import {
 	type CanvasSaveState,
 	setCanvasSaveState,
 } from "@/features/canvases/client/save-state";
+
+const CanvasSurface = dynamic(
+	() => import("@/features/canvases/components/canvas-surface"),
+	{
+		ssr: false,
+		loading: () => (
+			<div className="flex h-full items-center justify-center text-base text-muted-foreground sm:text-sm">
+				Loading canvas…
+			</div>
+		),
+	},
+);
 
 export function StandaloneCanvas({
 	canvasId,

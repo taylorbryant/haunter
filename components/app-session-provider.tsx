@@ -32,13 +32,11 @@ const AppSessionContext = createContext<AppSessionValue | null>(null);
 export function AppSessionProvider({
 	value,
 	embedded = false,
-	liveContextEnabled = true,
 	verifySession,
 	children,
 }: {
 	value: AppSessionValue;
 	embedded?: boolean;
-	liveContextEnabled?: boolean;
 	verifySession?: (
 		signal: AbortSignal,
 		recover: boolean,
@@ -70,7 +68,7 @@ export function AppSessionProvider({
 				onVerified={onVerified}
 				verifySession={verifySession}
 			>
-				{embedded || !liveContextEnabled ? (
+				{embedded ? (
 					children
 				) : (
 					<LiveContextProvider

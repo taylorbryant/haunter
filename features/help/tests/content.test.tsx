@@ -1,9 +1,22 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PublicPageHeader } from "@/components/public-page";
 import { HelpMarkdown } from "../components/help-markdown";
 import { loadHelpGuide } from "../content";
 import { HELP_GUIDES } from "../guides";
+
+test("site navigation keeps guides unlisted and links back to the app", () => {
+	for (const showChangelog of [false, true]) {
+		const html = renderToStaticMarkup(
+			<PublicPageHeader showChangelog={showChangelog} />,
+		);
+		expect(html).not.toContain('href="/guides');
+		expect(html).toMatch(/<a [^>]*href="\/"[^>]*>Open Haunter<\/a>/);
+		expect(html).not.toContain('role="button"');
+		expect(html.includes('href="/changelog"')).toBe(showChangelog);
+	}
+});
 
 test("published guides have unique destinations and every guide file is registered", async () => {
 	const slugs = HELP_GUIDES.map((guide) => guide.slug);

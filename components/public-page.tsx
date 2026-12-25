@@ -2,7 +2,7 @@ import type { Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { GhostLogo } from "@/components/ghost-logo";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { getResolvedThemeColor } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
@@ -15,23 +15,12 @@ export const publicPageContainerClassName =
 	"mx-auto w-full max-w-7xl px-5 sm:px-8";
 
 export function PublicPageHeader({
-	section,
-	className,
+	showChangelog = false,
 }: {
-	section: "guides" | "changelog";
-	className?: string;
+	showChangelog?: boolean;
 }) {
-	const destination =
-		section === "guides"
-			? { href: "/changelog", label: "Changelog" }
-			: { href: "/guides", label: "Guides" };
 	return (
-		<header
-			className={cn(
-				"sticky top-0 z-20 border-border/70 border-b bg-background",
-				className,
-			)}
-		>
+		<header className="sticky top-0 z-20 border-border/70 border-b bg-background">
 			<div
 				className={cn(
 					publicPageContainerClassName,
@@ -50,20 +39,20 @@ export function PublicPageHeader({
 					aria-label="Site"
 					className="flex items-center gap-2 text-sm sm:gap-6"
 				>
+					{showChangelog ? (
+						<Link
+							href="/changelog"
+							className="flex min-h-11 items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							Changelog
+						</Link>
+					) : null}
 					<Link
-						href={destination.href}
-						className="flex min-h-11 items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-					>
-						{destination.label}
-					</Link>
-					<Button
-						size="sm"
-						variant="outline"
-						nativeButton={false}
-						render={<Link href="/" />}
+						href="/"
+						className={buttonVariants({ size: "sm", variant: "outline" })}
 					>
 						Open Haunter
-					</Button>
+					</Link>
 				</nav>
 			</div>
 		</header>

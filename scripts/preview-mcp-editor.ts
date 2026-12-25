@@ -4,7 +4,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 // Every process uses a disposable database and synthetic account. No app env
 // file credentials, production database, or email delivery are used here.
 const production = process.argv.includes("--production");
-const measureWorkspace = process.argv.includes("--measure-workspace");
 const https = process.argv.includes("--https");
 const tlsCa = process.argv
 	.find((arg) => arg.startsWith("--tls-ca="))
@@ -42,8 +41,7 @@ const previewEnv: Record<string, string> = {
 	RESEND_API_KEY: "re_editor_proof_no_mail",
 	RESEND_FROM: "Editor proof <proof@example.test>",
 	DEVTOOLS_ENABLED: "false",
-	LOG_LEVEL: measureWorkspace ? "info" : "warn",
-	...(measureWorkspace ? { NEXT_PUBLIC_PERFORMANCE_SAMPLE_RATE: "1" } : {}),
+	LOG_LEVEL: "warn",
 	REDIS_BROADCAST_URL: "",
 	UPSTASH_REDIS_REST_URL: "",
 	UPSTASH_REDIS_REST_TOKEN: "",

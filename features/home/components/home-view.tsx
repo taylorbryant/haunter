@@ -3,8 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCreateDialog } from "@/components/create-dialog-provider";
 import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
-import { FileTextIcon, ShapesIcon, FilePlusIcon } from "lucide-react";
-import { CanvasLink } from "@/features/canvases/components/canvas-link";
+import { FilePlusIcon } from "lucide-react";
+import { FileTextIcon, ShapesIcon } from "lucide-react";
+import { WorkspaceLink as Link } from "@/client/workspace-navigation";
 import { PageLink } from "@/features/pages/components/page-link";
 import { useState } from "react";
 import { useDeviceTime } from "@/components/device-time-provider";
@@ -43,7 +44,7 @@ function HomeNavigationList({
 	return (
 		<ul className="flex list-none flex-col divide-y">
 			{items.map((item) => {
-				const ItemLink = item.kind === "page" ? PageLink : CanvasLink;
+				const ItemLink = item.kind === "page" ? PageLink : Link;
 				return (
 					<li key={`${item.kind}:${item.id}`} className="text-base sm:text-sm">
 						<ItemLink

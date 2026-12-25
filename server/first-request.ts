@@ -21,45 +21,28 @@ type Mark = (phase: Phase, at?: number) => void;
 
 // Only the first request for each route module gets a recorder. Concurrent
 // requests can share the server or auth promise without sharing timestamps.
-type Sample = {
-	mark: Mark;
-	kind?: "prefetch" | "rsc" | "document";
-};
-const active = new AsyncLocalStorage<Sample>();
+const active = new AsyncLocalStorage<Mark>();
 
-export function firstRequestMarker(headers?: Pick<Headers, "get">) {
-	const sample = active.getStore();
-	if (sample && headers) {
-		sample.kind =
-			headers.get("next-router-prefetch") === "1" ||
-			headers.get("purpose") === "prefetch"
-				? "prefetch"
-				: headers.get("rsc") === "1"
-					? "rsc"
-					: "document";
-	}
-	return sample?.mark;
+export function firstRequestMarker() {
+	return active.getStore();
 }
 
-type Route = "api" | "broadcasts" | "files" | "ready" | "render";
+type Route = "api" | "broadcasts" | "files" | "ready";
 
-async function observe<T>(
+async function observe(
 	route: Route,
 	routeModuleAtMs: number,
-	handle: () => Promise<T>,
+	handle: () => Promise<Response>,
 ) {
 	const handlerAtMs = performance.now();
 	const phases: Partial<Record<Phase, number>> = {};
 	const mark: Mark = (phase, at) => {
 		phases[phase] ??= at ?? performance.now();
 	};
-	const sample: Sample = { mark };
 	let status: number | undefined;
-	let completed = false;
 	try {
-		const response = await active.run(sample, handle);
-		if (response instanceof Response) status = response.status;
-		completed = true;
+		const response = await active.run(mark, handle);
+		status = response.status;
 		return response;
 	} finally {
 		emitStartupTelemetry(() => {
@@ -68,8 +51,7 @@ async function observe<T>(
 				JSON.stringify({
 					msg: "server.first-request",
 					route,
-					...(route === "render" ? { kind: sample.kind } : { status }),
-					...(!completed && { threw: true }),
+					...(status === undefined ? { threw: true } : { status }),
 					timeline: {
 						...runtimeClock(),
 						routeModuleAtMs,
@@ -84,9 +66,9 @@ async function observe<T>(
 }
 
 /** Share one sample across the route's HTTP methods. Never read the body. */
-export function timeFirstRequest<Args extends unknown[], T>(
+export function timeFirstRequest<Args extends unknown[]>(
 	route: Route,
-	handle: (...args: Args) => Promise<T>,
+	handle: (...args: Args) => Promise<Response>,
 ) {
 	if (!shouldLogStartup()) return handle;
 	const routeModuleAtMs = performance.now();

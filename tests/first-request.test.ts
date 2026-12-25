@@ -25,30 +25,6 @@ test("preview and build workers leave handlers unobserved", async () => {
 	expect(log).not.toHaveBeenCalled();
 });
 
-test("render startup records a request category without logging paths or user data", async () => {
-	process.env.VERCEL_ENV = "production";
-	using log = spyOn(console, "info").mockImplementation(() => {});
-	for (const kind of ["document", "rsc", "prefetch"]) {
-		const headers = new Headers({ "x-requested-path": "/w/private/home" });
-		if (kind !== "document") headers.set("rsc", "1");
-		if (kind === "prefetch") headers.set("next-router-prefetch", "1");
-		const load = timeFirstRequest("render", async () => {
-			firstRequestMarker(headers)?.("sessionResolvedAtMs");
-			return { user: "private" };
-		});
-		await load();
-		expect(await load()).toEqual({ user: "private" });
-		const line = log.mock.calls.at(-1)![0];
-		expect(line).not.toContain("private");
-		expect(JSON.parse(line)).toMatchObject({
-			route: "render",
-			kind,
-			timeline: { sessionResolvedAtMs: expect.any(Number) },
-		});
-	}
-	expect(log).toHaveBeenCalledTimes(3);
-});
-
 test("overlapping first requests keep separate marks and return open streams immediately", async () => {
 	process.env.VERCEL_ENV = "production";
 	using log = spyOn(console, "info").mockImplementation(() => {});

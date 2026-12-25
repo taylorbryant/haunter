@@ -70,18 +70,6 @@ const webPushProvider = createProvider({
 	},
 });
 
-// Storage and rate limiting are independent. Resolve both adapters before
-// registering providers in the original lifecycle order.
-const [blob, local, upstash] = await Promise.all([
-	env.BLOB_READ_WRITE_TOKEN
-		? import("@beignet/provider-storage-vercel-blob")
-		: null,
-	env.BLOB_READ_WRITE_TOKEN ? null : import("@beignet/provider-storage-local"),
-	env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN
-		? import("@beignet/provider-rate-limit-upstash")
-		: null,
-]);
-
 export const providers = [
 	createDevtoolsProvider(),
 	createBetterAuthProvider<AuthUser, AuthSessionMetadata>({
@@ -113,9 +101,21 @@ export const providers = [
 	}),
 	webPushProvider,
 	taskAssignmentDeliveryProvider,
-	blob
-		? blob.createVercelBlobStorageProvider()
-		: local!.createLocalStorageProvider(),
+	// Vercel Blob in deployed environments (local disk doesn't survive
+	// serverless); the local provider keeps dev working with zero setup.
+	env.BLOB_READ_WRITE_TOKEN
+		? (
+				await import("@beignet/provider-storage-vercel-blob")
+			).createVercelBlobStorageProvider()
+		: (
+				await import("@beignet/provider-storage-local")
+			).createLocalStorageProvider(),
 	createResendMailProvider(),
-	upstash ? upstash.createUpstashRateLimitProvider() : memoryRateLimitProvider,
+	// Durable, shared rate limiting in deployed environments; the in-process
+	// limiter keeps dev and tests working without Upstash credentials.
+	env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN
+		? (
+				await import("@beignet/provider-rate-limit-upstash")
+			).createUpstashRateLimitProvider()
+		: memoryRateLimitProvider,
 ] as const;
