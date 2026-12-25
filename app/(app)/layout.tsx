@@ -30,12 +30,16 @@ import { ADMIN_ROLE } from "@/ports/auth";
 import { dehydrateWorkspaceShell } from "./_shell-data";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-	const [headerList, cookieStore, ctx, changelogReleases] = await Promise.all([
-		headers(),
-		cookies(),
-		getAppRequestContext(),
-		loadChangelogReleases(),
-	]);
+	// Both initializers share database readiness. Start it while the server
+	// imports providers instead of waiting for the first session lookup.
+	const [headerList, cookieStore, ctx, changelogReleases, auth] =
+		await Promise.all([
+			headers(),
+			cookies(),
+			getAppRequestContext(),
+			loadChangelogReleases(),
+			getAuth(),
+		]);
 	const session = ctx.auth;
 	const requestedPath = headerList.get("x-requested-path");
 
@@ -58,7 +62,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 	const isAdmin = session.user.role === ADMIN_ROLE;
 	const activeWorkspaceId = ctx.tenant?.id ?? null;
 	const shellState = dehydrateWorkspaceShell(ctx, activeWorkspaceId);
-	const auth = await getAuth();
 	const workspaces = auth.api.listOrganizations({ headers: headerList }).then(
 		(organizations) =>
 			organizations.map(({ id, name, logo }) => ({
@@ -84,6 +87,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 	return (
 		<DeviceTimeProvider initialValue={initialDeviceTime}>
 			<AppSessionProvider
+				liveContextEnabled={ctx.ports.liveContext.isConfigured()}
 				value={{
 					user: {
 						id: session.user.id,
@@ -97,7 +101,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 				}}
 			>
 				<ActiveWorkspaceHintProvider value={activeWorkspaceId}>
-					<WorkspacePerformance />
+					<WorkspacePerformance
+						production={process.env.VERCEL_ENV === "production"}
+					/>
 					<NotificationTimezoneInitializer />
 					<CommandRegistryProvider>
 						<SidebarProvider defaultOpen={defaultOpen}>

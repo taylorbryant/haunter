@@ -32,7 +32,7 @@ export type AppServiceContextInput =
 export const appContext = defineServerContext<AppContext, AppRuntimePorts>()({
 	gate: (ports) => ports.gate,
 	request: async ({ req, ports, requestId, trace }) => {
-		const mark = firstRequestMarker();
+		const mark = firstRequestMarker(req.headers);
 		mark?.("contextStartAtMs");
 		const credential = req.headers.get("authorization");
 		const embeddedCredential = credential?.match(

@@ -4,6 +4,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { cache } from "react";
 import type { AppContext } from "@/app-context";
 import { getServer } from "@/server";
+import { timeFirstRequest } from "@/server/first-request";
 
 type UseCase<TInput, TOutput> = {
 	run(args: { ctx: AppContext; input: TInput }): Promise<TOutput>;
@@ -13,10 +14,12 @@ type QueryOptionsLike = {
 	queryKey: QueryKey;
 };
 
-export const getAppRequestContext = cache(async () => {
-	const server = await getServer();
-	return server.createContextFromNext();
-});
+export const getAppRequestContext = cache(
+	timeFirstRequest("render", async () => {
+		const server = await getServer();
+		return server.createContextFromNext();
+	}),
+);
 
 export function serverUseCaseQueryOptions<
 	TInput,
