@@ -14,7 +14,7 @@ After a successful save, a page shows an edited-time label such as **Just now** 
 
 You need editing access to use page history. Wait for your current edits to save before restoring a version.
 
-1. In the page header, open **Page actions** and choose **Version history**. You can also select the edited-time label to open **Page history**.
+1. Open the page and select its edited-time label in the header to open **Page history**.
 2. Under **Saved versions**, choose a version and review the preview.
 3. Choose **Restore this version** to replace the page's current content with that version.
 

@@ -15,7 +15,7 @@ The checkbox in the page and the checkbox in Tasks refer to the same task. Compl
 2. Enter a title. Set an assignee and due date if you need them.
 3. Choose **Add task** in the dialog.
 
-On **Home**, type in **Add a task for today** and press Enter. If you schedule it for another day, select **View task** in the confirmation to open it in **Tasks**.
+You can also add a task from Home's Today section.
 
 A standalone task does not need a page. Select its title in Tasks to rename it. Use it for work such as “Book the meeting room”; use a page task when the surrounding notes matter, such as a follow-up from a meeting.
 
@@ -25,7 +25,7 @@ Use the assignment control to pick a member of the current workspace. A task can
 
 Use the date control to choose a calendar date or a preset. Add a time when the task needs one, or leave it as an all-day task.
 
-When creating a standalone task, you can include a phrase such as “tomorrow” or “next Friday” in its title. Check the date shown below the title. Select it to change the schedule, or choose **Remove due date** to clear it.
+When creating a standalone task, you can include a phrase such as “tomorrow” or “next Friday” in its title. Haunter highlights the date it recognizes. Check the resulting date before creating the task.
 
 Home shows your overdue work, today's tasks, and tasks coming up in the next seven days. If you expect a task there, check that it is assigned to you and has the intended due date.
 

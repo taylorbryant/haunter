@@ -2,13 +2,6 @@
 
 ## Expected behavior
 
-- From the start of a workspace, press Tab and activate **Skip to content**.
-  The next Tab reaches the workspace content. Collapsing the sidebar while
-  focus is inside it returns focus to **Toggle Sidebar**.
-- For a [long task title](mobile-task-entry.png), the input scrolls to keep
-  the caret visible. Enter accepts an input method candidate without submitting
-  the task. A separate Enter submits it. On Home, following the
-  [View task link](mobile-task-confirmation.png) focuses the new task.
 - Opening a creation dialog focuses its primary input. Tab and Shift+Tab stay
   inside the dialog; Escape closes it and returns to the control that opened it.
 - A menu action that opens a dialog transfers focus to that dialog. The menu's

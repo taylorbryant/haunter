@@ -15,8 +15,6 @@ A workspace contains its own pages, tasks, canvases, and members. Check the work
 3. Click or tap below the title and start writing.
 4. Type `/` on a new line to open the insert menu. Choose **Heading 1** to add a section, or **Task** to add something you need to do.
 
-You can also choose **New page** on **Home**, enter a title, and select **Create page**.
-
 Changes save automatically. Check the save status in the page header before closing, especially if your connection drops. [Learn how to check that your work is saved](/guides/saving-and-recovery#check-that-your-work-is-saved).
 
 Your first workspace includes **Start here** and **This week** as example pages. Edit them or move them to Trash when you no longer need them.

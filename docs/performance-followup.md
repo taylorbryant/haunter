@@ -33,14 +33,6 @@ starts when a build with these changes reaches production.
 The signed-in workspace samples 10% of eligible document loads on Vercel
 production by default and zero elsewhere. Set `NEXT_PUBLIC_PERFORMANCE_SAMPLE_RATE`
 at **build time** to override this, with `0` to disable or `1` for a local test.
-The production default comes from the server environment. To test with the
-disposable workspace, run `bun --no-env-file scripts/preview-mcp-editor.ts
---production --measure-workspace`. This sets the sample rate to 1 for that
-build and enables info logs. Navigate directly to a workspace page, edit it
-and switch tabs. Look for a single successful request and a matching
-`workspace.performance` log entry. A load that ends before the Web Vitals
-module arrives can still report the measurements already available.
-
 The browser skips hidden starts, Do Not Track, Global Privacy Control, embedded
 editors, public views and local `?editorPerformance=1` profiling.
 
@@ -104,11 +96,9 @@ order in the disposable browser bundle.
 | Style recalculations over 40 ms around mount | 6 | 3 |
 
 Profilers add different overhead. Compare columns within each table. Grouping
-reads cut the longest task by 34% and time to editable by about 4%. Haunter now
-ships the grouped reads in a pinned Bun patch for `@blocknote/react` 0.57.1.
-Review the keyboard hook when upgrading. Remove the patch if the upstream
-implementation already groups reads. Repeat the timing comparison and check
-the mobile keyboard, zoom, rotation, pull-to-refresh and multiple editors.
+reads cut the longest task by 34% and time to editable by about 4%. The app
+does not ship this experiment. Before adopting an upstream change, check the
+mobile keyboard, zoom, rotation, pull-to-refresh and multiple editors.
 
 ## Vercel function startup
 
@@ -152,13 +142,6 @@ phase and timing. The next request can retry initialization. With Devtools on,
 look for lifecycle events in the providers watcher instead.
 
 ### Reading the first request
-
-The first server-rendered request context also emits `server.first-request`
-with route `render` and a category derived from the incoming headers. The
-categories are `document`, `rsc` and `prefetch`. The render measurement ends
-after authentication and membership lookup. It excludes subsequent data reads,
-streaming and browser work. Use platform logs for deployment, region and cold
-start classification. A first render in a module can reuse a warm server.
 
 The catch-all API, broadcasts, private files and readiness routes each emit
 one `server.first-request` event per loaded route module across HTTP methods.
