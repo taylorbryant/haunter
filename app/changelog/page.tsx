@@ -84,7 +84,7 @@ export default async function ChangelogPage() {
 	return (
 		<div className="isolate min-h-dvh bg-background text-foreground antialiased">
 			<ChangelogSeenTracker />
-			<PublicPageHeader section="changelog" />
+			<PublicPageHeader />
 			<main className={cn(publicPageContainerClassName, "py-10 sm:py-14")}>
 				<PublicPageIntro
 					eyebrow="What’s new"

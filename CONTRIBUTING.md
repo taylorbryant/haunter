@@ -1,163 +1,68 @@
 # Contributing to Haunter
 
-Use this guide to develop and validate changes to Haunter locally.
-
 ## Local development
 
-Install Bun 1.5.0, the version declared in `package.json`. The default setup stores
-data in a local libSQL database and prints passwordless sign-in codes in the
-terminal, so you can sign in without configuring an email provider.
+Use Bun 1.5.0. Install both the app and CLI dependencies so the root tests and type
+check can load both packages.
 
-### 1. Clone and install dependencies
-
-```bash
+```sh
 git clone https://github.com/taylorbryant/haunter.git
 cd haunter
-bun install
-bun install --cwd packages/cli
+bun install --frozen-lockfile
+bun install --cwd packages/cli --frozen-lockfile
 cp .env.example .env.local
 ```
 
-Install both sets of dependencies because the root type check and tests also
-load the CLI package. Use `bun run dev`, `bun run build`, and `bun run start`
-to run Next.js on Bun. The editor preview uses the same runtime.
+Set `BOOTSTRAP_ADMIN_EMAIL` in `.env.local` to the address you’ll use for the first
+sign-in. Keep the default local database and worker URL.
 
-Keep the root `better-call` pin aligned with the version required by `better-auth`.
-It satisfies `@better-auth/core`'s peer dependency so Bun installs one shared core
-instance and Better Auth's plugin types stay compatible.
-
-### 2. Choose your local administrator
-
-Add `BOOTSTRAP_ADMIN_EMAIL` to `.env.local` with the email address you will use
-for local development:
-
-```env
-BOOTSTRAP_ADMIN_EMAIL=owner@example.com
-```
-
-In a fresh local database, the first verified account matching that address
-becomes the app-wide administrator. The setting is ignored after an
-administrator has been approved.
-
-### 3. Create the database and sign in
-
-```bash
+```sh
 bun beignet db migrate
 bun run dev
 ```
 
-In a second terminal, from the same directory, start the collaboration worker:
+In a second terminal at the repository root, run `bun run dev:collaboration`. Keep both
+processes running. Open [Sign in](http://localhost:3000/sign-in) and enter the six-digit
+code printed in the web server terminal.
 
-```bash
-bun run dev:collaboration
-```
+Already on the waitlist? Run `bun run bootstrap-admin --email owner@example.com` with
+your local address, then sign out and back in.
 
-Keep both processes running. The defaults in `.env.local` connect the app to the
-worker at `ws://localhost:1234`, using the same local database.
+## Check a change
 
-Open [http://localhost:3000/sign-in](http://localhost:3000/sign-in), request a
-code for the configured email address, and copy the six-digit code from the
-server console. The first sign-in continues through workspace onboarding.
+Install `redis-server` on your PATH or set `REDIS_SERVER_BINARY`. Tests run a temporary
+Redis instance. Install Chromium after installing or upgrading Playwright. On Linux, add
+`--with-deps`. If Ubuntu 24.04 blocks Chromium’s sandbox, follow the
+[AppArmor step in CI](.github/workflows/ci.yml) for the installed headless shell.
+Keep Chromium’s sandbox enabled.
 
-If the account was created before `BOOTSTRAP_ADMIN_EMAIL` was configured, leave
-it on the waitlist and run:
-
-```bash
-bun run bootstrap-admin --email owner@example.com
-```
-
-Sign out and back in after the command completes so the new administrator role
-is reflected in the browser session.
-
-## Validate changes
-
-The tests require `redis-server` on your PATH (`brew install redis` on macOS,
-`sudo apt-get install redis-server` on Ubuntu), or an explicit
-`REDIS_SERVER_BINARY` path. Redis tests start a temporary instance with a private
-Unix socket and persistence disabled; they never use your configured Redis service.
-
-Canvas preview tests also require Playwright's Chromium headless shell. Install
-it after dependencies, and repeat after upgrading Playwright:
-
-```bash
+```sh
 bunx --bun playwright install chromium --only-shell
-```
-
-On Linux, add `--with-deps` for browser system dependencies. If Chromium cannot
-start its sandbox, see the [canvas renderer guidance](docs/collaboration.md#canvas-rendering-on-the-same-worker).
-
-Use Bun's built-in tools from the repository root for both the app and the CLI.
-The rules and formatter settings live in [bunfig.toml](bunfig.toml).
-
-| Command | Purpose |
-| --- | --- |
-| `bun fmt` | Format code in place using tabs |
-| `bun fmt --check` | Check formatting without writing files |
-| `bun run lint` | Check code, including React hooks, accessibility, and unhandled promises |
-| `bun run typecheck` | Run Bun's incremental type checker |
-
-Run the full validation loop after making changes:
-
-```bash
 bun beignet check
 bun fmt --check
-```
-
-Beignet checks dependency direction and runs its strict doctor checks, then
-runs the app's lint, type check, and tests. Every check runs even when an
-earlier check fails. Next.js also runs TypeScript during the production build.
-
-CI runs the same commands, alongside production canvas-renderer and packaged-Yjs
-verification.
-
-For CLI changes, verify both the npm package and the standalone executable
-as described in [CLI development and releases](docs/cli.md).
-
-Before opening a pull request, inspect the affected features and registrations:
-
-```bash
 bun beignet map --changed --json
 bun beignet map --changed --base origin/main --json
 ```
 
-The first command covers staged, unstaged, and untracked work. The second also
-includes branch commits since the merge base with the existing local
-`origin/main` ref; it does not fetch.
+`bun beignet check` runs dependency checks, strict doctor, lint, type checking, and
+tests. Run `bun fmt` to apply formatting. The two maps cover local changes and the
+branch’s full impact.
 
-See [Editor benchmarks](docs/editor-benchmarks.md) for document benchmarks and
-browser checks covering page readiness, typing, and synchronization.
+## Find a reference
 
-To check the initial sidebar layout, recovery banner, and document scrolling, start
-`bun run preview:mcp-editor`, then run `bun run verify:workspace-scroll` in a
-second terminal. The browser checks use only the preview's disposable account
-and long-document fixtures to verify anchors and history restoration at desktop
-and mobile widths, plus sidebar sizing with JavaScript disabled.
+- [Architecture](docs/architecture.md) covers feature boundaries, permissions, and
+  search. See [AGENTS.md](AGENTS.md) for generators and registration.
+- [Deployment](docs/deployment.md) covers hosting, schedules, and
+  [CLI releases](docs/deployment.md#cli-releases).
+- [Collaboration](docs/collaboration.md) covers worker rollout, rendering, and recovery.
+- [MCP](docs/mcp.md) covers agent access, the embedded editor, and client compatibility.
+- [Performance](docs/performance.md) covers benchmarks, browser checks, and field
+  measurements.
 
-## Project structure
+## Open a pull request
 
-- `app/` contains Next.js routes and layouts.
-- `features/` groups contracts, use cases, UI, and tests by product feature.
-- `ports/` defines app dependencies; `infra/` implements them.
-- `server/` composes routes, providers, and background work.
-- `components/` and `client/` contain shared browser code.
-- `infra/db/schema/` defines the database; `drizzle/` contains migrations.
-- `docs/` contains maintainer references for architecture, operations, and verification.
-- `content/guides/` contains user guides published at `/guides`.
-- `content/changelog/` contains release notes published at `/changelog`.
-
-See [AGENTS.md](AGENTS.md) for generators, registration requirements, and coding
-conventions.
-
-## Propose a change
-
-Use the repository's [issues](https://github.com/taylorbryant/haunter/issues) to
-report a bug or suggest an improvement. For bugs, include steps to reproduce,
-what you expected, what happened, and the browser or device involved. For
-feature proposals, explain the task you want to accomplish.
-
-In a pull request, describe the problem, the resulting behavior, and how you
-verified the change. Include screenshots for visible UI changes and update
-any affected guides. Note any checks you could not run.
-
-See the [maintainer documentation](docs/README.md) for technical references and
-instructions for updating the published user guides.
+Describe the problem, what changes for users, and how you verified it. Include
+screenshots for visible changes and list any checks you skipped. Update affected
+[guides](content/guides/README.md) and [release notes](content/changelog/README.md) as
+needed. Report bugs with steps to reproduce in
+[Issues](https://github.com/taylorbryant/haunter/issues).
