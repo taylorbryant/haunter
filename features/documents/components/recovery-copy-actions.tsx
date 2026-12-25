@@ -41,7 +41,8 @@ export function RecoveryCopyActions({
 				</Button>
 			</div>
 			<p className="text-muted-foreground text-xs">
-				Your current page will stay as it is.
+				Your current page stays unchanged. Download a copy before clearing
+				browser data.
 			</p>
 		</div>
 	);

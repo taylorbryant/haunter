@@ -77,7 +77,7 @@ type AgentPermissionProfileDefinition = {
 export const AGENT_PERMISSION_PROFILES = {
 	view: {
 		label: "View only",
-		description: "Find and read your pages, canvases, and tasks.",
+		description: "Read pages, canvases, tasks, and your current selections.",
 		details: [
 			"Read your open pages and canvas selections",
 			"View and search pages",
@@ -92,7 +92,7 @@ export const AGENT_PERMISSION_PROFILES = {
 	},
 	edit: {
 		label: "View and edit",
-		description: "Create and update pages, canvases, and tasks.",
+		description: "Read, create, and edit pages, canvases, and tasks.",
 		details: [
 			"Everything in View only",
 			"Create and edit pages",
@@ -107,7 +107,7 @@ export const AGENT_PERMISSION_PROFILES = {
 	full: {
 		label: "Full access",
 		description:
-			"Manage pages, canvases, and tasks, including destructive actions.",
+			"Replace page content, delete page blocks and canvas shapes, restore versions, and move pages to Trash. Permanently delete standalone tasks and canvases.",
 		details: [
 			"Everything in View and edit",
 			"Archive and restore pages",
@@ -116,7 +116,7 @@ export const AGENT_PERMISSION_PROFILES = {
 			"Delete page blocks and replace page bodies",
 			"Delete table rows and columns",
 			"Delete canvas shapes",
-			"Delete tasks",
+			"Permanently delete standalone tasks",
 		],
 		capabilities: ALL_HAUNTER_AGENT_CAPABILITIES,
 	},
@@ -172,7 +172,7 @@ const CAPABILITY_LABELS = {
 	reopen_task: "Reopen tasks",
 	archive_page: "Archive pages",
 	restore_page: "Restore pages",
-	delete_task: "Delete tasks",
+	delete_task: "Permanently delete standalone tasks",
 } as const satisfies Record<HaunterAgentCapability, string>;
 
 const PROFILE_CAPABILITY_SETS = Object.fromEntries(

@@ -314,7 +314,7 @@ export function PageHistoryDialog({
 						<Skeleton className="h-12 w-full" />
 					) : local.copies.length === 0 ? (
 						<p className="px-3 text-muted-foreground text-sm">
-							No earlier copies in this browser.
+							No copies here. Check the browser where you edited this page.
 						</p>
 					) : (
 						<div className="divide-y divide-border/50 rounded-lg bg-background/50 md:divide-y-0 md:rounded-none md:bg-transparent">
@@ -418,7 +418,8 @@ export function PageHistoryDialog({
 							: "Restore this version"}
 					</Button>
 					<p className="text-center text-pretty text-muted-foreground text-sm md:text-left md:text-xs">
-						Your current page will be kept in history.
+						This replaces the page. You can restore the current version from
+						history.
 					</p>
 				</div>
 			) : null}
