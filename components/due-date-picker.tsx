@@ -1,6 +1,6 @@
 "use client";
 
-import { BellIcon, CalendarIcon } from "lucide-react";
+import { BellIcon, CalendarIcon, ClockAlertIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useDeviceTime } from "@/components/device-time-provider";
@@ -68,13 +68,55 @@ const MobileDueDatePickerFields = dynamic(
 	},
 );
 
+/** Reuse the compact date in editable and read-only task rows. */
+export function DueDateChip({
+	value,
+	time,
+	today,
+	overdue,
+	reminderOffsetMinutes,
+}: {
+	value: string | null;
+	time: string | null;
+	today: Date | undefined;
+	overdue: boolean;
+	reminderOffsetMinutes: TaskReminderOffsetMinutes;
+}) {
+	const Icon = overdue ? ClockAlertIcon : CalendarIcon;
+	return (
+		<span
+			title={overdue ? "Overdue" : undefined}
+			className={cn(
+				"flex max-w-full items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs",
+				!value
+					? "text-muted-foreground group-hover/date:bg-muted group-focus-visible/date:bg-muted group-aria-expanded/date:bg-muted"
+					: overdue
+						? "bg-destructive/10 text-danger-text"
+						: "bg-muted text-strong-foreground/90",
+			)}
+		>
+			<Icon className="size-4 shrink-0" aria-hidden="true" />
+			<span>
+				{overdue && <span className="sr-only">Overdue · </span>}
+				{!value
+					? "Due"
+					: today
+						? formatDueDateTimeLabel(value, time, today)
+						: "Loading…"}
+			</span>
+			{value && reminderOffsetMinutes !== null ? (
+				<BellIcon className="size-3 shrink-0" aria-hidden="true" />
+			) : null}
+		</span>
+	);
+}
+
 /** Shared due-date chip with presets, a calendar, and an optional local time. */
 export function DueDatePicker({
 	value,
 	time = null,
 	reminderOffsetMinutes = null,
 	onChange,
-	className,
 	ariaLabel = "Due date, time, and reminder",
 	overdue = false,
 	disabled = false,
@@ -83,7 +125,6 @@ export function DueDatePicker({
 	time?: string | null;
 	reminderOffsetMinutes?: TaskReminderOffsetMinutes;
 	onChange: (next: DueDateValue) => void;
-	className?: string;
 	ariaLabel?: string;
 	overdue?: boolean;
 	disabled?: boolean;
@@ -99,7 +140,7 @@ export function DueDatePicker({
 	const draftRef = useRef(draft);
 	const dirtyRef = useRef(false);
 	const selected = draft.date ? parseIsoDate(draft.date) : undefined;
-	const today = deviceTime.ready ? parseIsoDate(deviceTime.today) : null;
+	const today = deviceTime.ready ? parseIsoDate(deviceTime.today) : undefined;
 	const [visibleMonth, setVisibleMonth] = useState<Date | undefined>(selected);
 	const accessibleName = formatDueDatePickerAccessibleName({
 		action: ariaLabel,
@@ -166,46 +207,27 @@ export function DueDatePicker({
 		});
 	}
 
-	if (!today) {
-		return (
-			<button
-				type="button"
-				disabled
-				aria-busy="true"
-				aria-label={accessibleName}
-				className={cn(
-					"outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-					className,
-				)}
-			>
-				<CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
-				{value ? "Loading…" : "Due"}
-			</button>
-		);
-	}
-
 	const trigger = (
 		<button
 			type="button"
-			disabled={disabled}
-			className={cn(
-				"outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-				className,
-			)}
+			disabled={disabled || !today}
+			aria-busy={!today || undefined}
+			className="group/date flex min-h-6 max-w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50 enabled:cursor-pointer pointer-coarse:min-h-10"
 			aria-label={accessibleName}
 			onPointerEnter={preloadFields}
 			onFocus={preloadFields}
 		>
-			<CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
-			<span>
-				{overdue && "Overdue · "}
-				{value ? formatDueDateTimeLabel(value, time, today) : "Due"}
-			</span>
-			{value && reminderOffsetMinutes !== null ? (
-				<BellIcon className="size-3 shrink-0" aria-hidden="true" />
-			) : null}
+			<DueDateChip
+				value={value}
+				time={time}
+				today={today}
+				overdue={overdue}
+				reminderOffsetMinutes={reminderOffsetMinutes}
+			/>
 		</button>
 	);
+
+	if (!today) return trigger;
 
 	const pickerActions = (
 		<>

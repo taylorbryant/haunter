@@ -332,7 +332,7 @@ export function TaskComposer({
 							setAssigneeTouched(true);
 							setAssigneeId(next);
 						}}
-						className="opacity-100 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
+						className="opacity-100"
 					/>
 					<DueDatePicker
 						value={dueDate}
@@ -345,12 +345,6 @@ export function TaskComposer({
 								setIgnoredMatchText(activeMatch.text);
 							}
 						}}
-						className={cn(
-							"flex items-center gap-1.5 rounded-md border py-1 pr-2 pl-1 text-xs",
-							dueDate
-								? "text-foreground"
-								: "text-muted-foreground hover:bg-muted",
-						)}
 					/>
 					{dueDate ? (
 						<button

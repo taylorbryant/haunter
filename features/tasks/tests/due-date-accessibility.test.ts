@@ -14,7 +14,7 @@ describe("due date picker accessible name", () => {
 		).toBe("Change due date, Tomorrow, 2:30 PM, 1 hour before");
 	});
 
-	it("keeps the visible overdue label together for voice control", () => {
+	it("announces the overdue status with the date", () => {
 		expect(
 			formatDueDatePickerAccessibleName({
 				action: "Change due date",

@@ -229,6 +229,24 @@ for (const remount of [true, false]) {
 	}
 }
 
+test("tapping the label around the task checkbox completes the task", async () => {
+	const { view, user, settle, show } = setupFilterList("open");
+	const checkbox = view.getByRole("checkbox", {
+		name: "Mark task done — Task A",
+	});
+	const label = checkbox.closest("label");
+	if (!label) throw new Error("Expected the checkbox to have a label");
+	await user.click(label);
+	await settle();
+	show("completed");
+	expect(
+		await view.findByRole("checkbox", {
+			name: "Mark task open — Task A",
+			checked: true,
+		}),
+	).toBeTruthy();
+});
+
 test("remounting a fresh task list reuses its cache", async () => {
 	const { show, reads, view } = setupFilterList("open");
 	show("open");

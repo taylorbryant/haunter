@@ -14,7 +14,8 @@ import {
 	useEffect,
 } from "react";
 import { useDeviceTimeOrLocalFallback } from "@/components/device-time-provider";
-import { DueDatePicker } from "@/components/due-date-picker";
+import { TaskCheckbox } from "@/features/tasks/components/task-checkbox";
+import { DueDateChip, DueDatePicker } from "@/components/due-date-picker";
 import { AssigneePicker } from "@/features/members/components/assignee-picker";
 import {
 	parseTaskDateShortcut,
@@ -24,11 +25,7 @@ import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/schemas";
 import type { SelectedTask } from "@/features/tasks/current-view";
 import { parseTaskReminderOffset } from "@/features/tasks/lib/reminder-options";
 import { AUTO_TASK_ASSIGNEE } from "@/features/tasks/lib/task-block-props";
-import {
-	formatDueDateTimeLabel,
-	isDueOverdue,
-	parseIsoDate,
-} from "@/lib/due-date";
+import { isDueOverdue, parseIsoDate } from "@/lib/due-date";
 
 export const TaskBlockCurrentUserContext = createContext<string | null>(null);
 
@@ -175,19 +172,12 @@ function TaskBlockView({
 			onBlur={handleBlur}
 			onKeyDownCapture={handleKeyDown}
 		>
-			<span
-				contentEditable={false}
-				className="flex size-6 shrink-0 items-center justify-center"
-			>
-				<input
-					type="checkbox"
-					checked={checked}
-					disabled={readOnly}
-					onChange={(event) => update({ checked: event.target.checked })}
-					className={`size-6 accent-primary ${readOnly ? "" : "cursor-pointer"}`}
-					aria-label={`${checked ? "Mark task open" : "Mark task done"} — ${taskTitle || "Untitled task"}`}
-				/>
-			</span>
+			<TaskCheckbox
+				checked={checked}
+				disabled={readOnly}
+				title={taskTitle}
+				onChange={(next) => update({ checked: next })}
+			/>
 			<div
 				ref={contentRef}
 				className={
@@ -201,7 +191,7 @@ function TaskBlockView({
 				// Mobile: a full-width row below the title, left-aligned and
 				// indented past the checkbox (like the Tasks page). sm+: inline
 				// on the right of the title.
-				className="flex w-full max-w-full flex-wrap items-center gap-1 pl-8 sm:ml-auto sm:w-auto sm:pl-0"
+				className="flex w-full max-w-full flex-wrap items-center gap-1 pl-6 sm:ml-auto sm:w-auto sm:pl-0"
 			>
 				{limitedEmbed ? (
 					shownAssignee ? (
@@ -216,22 +206,15 @@ function TaskBlockView({
 				)}
 				{(readOnly || limitedEmbed) && due === "" ? null : readOnly ||
 				  limitedEmbed ? (
-					<span
-						className={`flex min-h-6 max-w-full items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs pointer-coarse:min-h-10 ${
-							overdue
-								? "bg-destructive/10 text-danger-text"
-								: "bg-muted text-strong-foreground"
-						}`}
-					>
-						{overdue && "Overdue · "}
-						{deviceTime.ready
-							? formatDueDateTimeLabel(
-									due,
-									dueTime || null,
-									parseIsoDate(deviceTime.today),
-								)
-							: "Loading…"}
-					</span>
+					<DueDateChip
+						value={due}
+						time={dueTime || null}
+						overdue={overdue}
+						today={
+							deviceTime.ready ? parseIsoDate(deviceTime.today) : undefined
+						}
+						reminderOffsetMinutes={null}
+					/>
 				) : (
 					<DueDatePicker
 						overdue={overdue}
@@ -250,13 +233,6 @@ function TaskBlockView({
 										: String(next.reminderOffsetMinutes),
 							})
 						}
-						className={`flex min-h-6 max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 pr-1.5 pl-1 text-xs pointer-coarse:min-h-10 ${
-							due === ""
-								? "text-strong-foreground hover:bg-muted focus-visible:bg-muted aria-expanded:bg-muted"
-								: overdue
-									? "bg-destructive/10 text-danger-text"
-									: "bg-muted text-strong-foreground"
-						}`}
 					/>
 				)}
 			</div>

@@ -145,27 +145,24 @@ export function AssigneePicker({
 	// Opening a form or reading a shared page must not fetch the member list.
 	const [pick, setPick] = useState<{ id: string; name: string } | null>(null);
 	const chip = (
-		<AssigneeChip
-			assigned={value !== null}
-			name={
-				label || currentUserLabel || (pick?.id === value ? pick.name : null)
-			}
-		/>
+		<span
+			className={cn(
+				"flex max-w-full items-center rounded-md px-1.5 py-0.5 text-xs",
+				value !== null
+					? "bg-muted text-strong-foreground/90"
+					: "text-muted-foreground group-hover/assignee:bg-muted group-focus-visible/assignee:bg-muted group-aria-expanded/assignee:bg-muted",
+			)}
+		>
+			<AssigneeChip
+				assigned={value !== null}
+				name={
+					label || currentUserLabel || (pick?.id === value ? pick.name : null)
+				}
+			/>
+		</span>
 	);
 
-	if (disabled) {
-		// Viewers: show who owns it, nothing clickable; hide when unassigned.
-		return value !== null ? (
-			<span
-				className={cn(
-					"flex min-h-6 max-w-full items-center rounded-md pointer-coarse:min-h-10 bg-muted px-1.5 py-0.5 text-strong-foreground text-xs",
-					className,
-				)}
-			>
-				{chip}
-			</span>
-		) : null;
-	}
+	if (disabled) return value !== null ? chip : null;
 
 	return (
 		<DropdownMenu open={open} onOpenChange={setOpen}>
@@ -174,12 +171,9 @@ export function AssigneePicker({
 					<button
 						type="button"
 						className={cn(
-							"flex min-h-6 max-w-full cursor-pointer items-center rounded-md pointer-coarse:min-h-10 px-1.5 py-0.5 text-xs",
-							value !== null
-								? "bg-muted text-strong-foreground"
-								: // Touch devices have no hover to reveal the affordance, so
-									// keep it visible there (pointer-coarse).
-									"text-strong-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100 [.haunter-task:hover_&]:opacity-100",
+							"group/assignee flex min-h-6 max-w-full cursor-pointer items-center rounded-md pointer-coarse:min-h-10",
+							value === null &&
+								"opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100 [.haunter-task:hover_&]:opacity-100",
 							className,
 						)}
 					/>

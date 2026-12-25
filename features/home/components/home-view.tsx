@@ -3,8 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCreateDialog } from "@/components/create-dialog-provider";
 import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
-import { FilePlusIcon } from "lucide-react";
-import { FileTextIcon, ShapesIcon } from "lucide-react";
+import { FileTextIcon, PlusIcon, ShapesIcon } from "lucide-react";
 import { CanvasLink } from "@/features/canvases/components/canvas-link";
 import { PageLink } from "@/features/pages/components/page-link";
 import { useState } from "react";
@@ -129,13 +128,8 @@ export function HomeView({ workspaceId }: { workspaceId: string }) {
 				title="Home"
 				actions={
 					canEdit ? (
-						<Button
-							variant="outline"
-							size="sm"
-							className="min-h-10 sm:min-h-8"
-							onClick={openCreatePage}
-						>
-							<FilePlusIcon />
+						<Button type="button" onClick={openCreatePage}>
+							<PlusIcon data-icon="inline-start" />
 							New page
 						</Button>
 					) : null
