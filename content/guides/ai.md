@@ -15,9 +15,9 @@ Some AI apps need the **Local bridge** option instead. Follow the instructions i
 
 ## Choose the right access
 
-- **View only:** find and read pages, tasks, canvases, favorites, and history. Use this for questions and summaries.
-- **View and edit:** also create and update content, add files and images, manage favorites, and complete or reopen tasks.
-- **Full access:** also allows the agent to delete tasks and standalone canvases, move pages to Trash, replace all the content of a page, and restore older page or canvas versions.
+- **View only** lets the agent read pages, tasks, canvases, favorites, history, and your current selections. Use this for questions and summaries.
+- **View and edit** also lets the agent create and update content, add files and images, manage favorites, and complete or reopen tasks.
+- **Full access** also lets the agent delete page blocks and canvas shapes, replace page content, move pages to Trash, and restore versions. The agent can permanently delete standalone tasks and canvases. To remove a task on a page, it deletes the task block.
 
 Your workspace role still applies. A connection cannot give an agent more access than you have in that workspace.
 
@@ -28,6 +28,8 @@ The agent cannot delete your account, manage workspace members, permanently dele
 If your AI app supports **MCP Apps**—interactive apps inside an AI conversation—ask your agent to open Haunter, a named page, or a canvas. The Haunter panel lets you browse Home and Tasks, write in pages, and draw alongside the conversation.
 
 To edit in that panel, choose **View and edit** or **Full access** and enable **Allow editing in the embedded editor** when approving the connection. Your workspace role must also permit editing. Without this consent, the panel is read-only even when the agent has permission to make changes.
+
+With panel editing enabled, you can permanently delete standalone tasks. The agent needs **Full access** to do the same.
 
 Wait for edits to save before closing the panel. If your AI app does not support the embedded workspace, open Haunter in your browser to review and continue the agent's work.
 
