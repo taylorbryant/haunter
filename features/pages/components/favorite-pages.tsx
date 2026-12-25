@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { FileTextIcon, ShapesIcon } from "lucide-react";
-import { WorkspaceLink as Link } from "@/client/workspace-navigation";
+import { WorkspaceLink } from "@/client/workspace-navigation";
+import { CanvasLink } from "@/features/canvases/components/canvas-link";
 import { useWorkspacePathname as usePathname } from "@/client/workspace-navigation";
 import {
 	SidebarGroup,
@@ -56,6 +57,7 @@ export function FavoriteItems({ workspaceId }: { workspaceId: string }) {
 			<SidebarGroupContent>
 				<SidebarMenu>
 					{favorites.map((item) => {
+						const Link = item.kind === "canvas" ? CanvasLink : WorkspaceLink;
 						const href =
 							item.kind === "page"
 								? `/w/${workspaceId}/p/${item.id}`

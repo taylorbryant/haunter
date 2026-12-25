@@ -3,7 +3,7 @@
 import { contractErrorMessage } from "@beignet/core/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, ShapesIcon, StarIcon, Trash2Icon } from "lucide-react";
-import { WorkspaceLink as Link } from "@/client/workspace-navigation";
+import { CanvasLink } from "./canvas-link";
 import { useState } from "react";
 import { useCreateDialog } from "@/components/create-dialog-provider";
 import { DestructiveConfirmationDialog } from "@/components/destructive-confirmation-dialog";
@@ -51,7 +51,7 @@ function CanvasListRow({
 	return (
 		<li className="@container py-3">
 			<div className="flex min-w-0 flex-col gap-1 @md:flex-row @md:items-center @md:gap-2">
-				<Link
+				<CanvasLink
 					href={`/w/${workspaceId}/c/${canvas.id}`}
 					className="keyboard-focus-ring -ml-2 flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 hover:bg-accent hover:text-accent-foreground [--keyboard-focus-ring-size:2px]"
 				>
@@ -70,7 +70,7 @@ function CanvasListRow({
 							</time>
 						</p>
 					</div>
-				</Link>
+				</CanvasLink>
 				<div className="flex items-center gap-2 pl-5 @md:shrink-0 @md:pl-0">
 					<Button
 						type="button"

@@ -1,4 +1,7 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
+import { getCanvasMetadataQueryOptions } from "@/features/canvases/client/queries";
+import { useSharedPageToken } from "@/features/shares/components/shared-page-context";
 import { useWorkspaceSearchParams } from "@/client/workspace-navigation";
 
 import { createReactBlockSpec } from "@blocknote/react";
@@ -42,6 +45,14 @@ const StableCanvasSurface = memo(function StableCanvasSurface({
 	layoutKey: string;
 }) {
 	const embedded = useEmbeddedEditor();
+	const shared = useSharedPageToken();
+	const client = useQueryClient();
+	useEffect(() => {
+		// Overlap the authorized metadata read with the drawing bundle. Public
+		// readers must only use the share-scoped request in SharedCanvasSurface.
+		if (!shared)
+			void client.prefetchQuery(getCanvasMetadataQueryOptions(canvasId));
+	}, [client, canvasId, shared]);
 	return (
 		<CanvasSurface
 			canvasId={canvasId}
@@ -83,6 +94,7 @@ function CanvasBlockView({ canvasId }: { canvasId: string }) {
 	const [expanded, setExpanded] = useState(false);
 	const [saveState, setSaveState] = useState<CanvasSaveState>("loading");
 	const overlayRef = useRef<HTMLDivElement>(null);
+	const [activated, setActivated] = useState(false);
 	const searchParams = useWorkspaceSearchParams();
 	// Scroll again when navigating to another match within the same canvas.
 	const focusedTarget =
@@ -90,6 +102,24 @@ function CanvasBlockView({ canvasId }: { canvasId: string }) {
 	useEffect(() => {
 		if (focusedTarget) overlayRef.current?.scrollIntoView({ block: "center" });
 	}, [focusedTarget]);
+	// Mount only once. Leaving the viewport must preserve the camera, undo
+	// stack and any unsynced local edits.
+	useEffect(() => {
+		const element = overlayRef.current;
+		if (activated || !element) return;
+		if (typeof IntersectionObserver === "undefined") {
+			setActivated(true);
+			return;
+		}
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) setActivated(true);
+			},
+			{ rootMargin: "400px 0px" },
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [activated]);
 	const headerButtonRef = useRef<HTMLButtonElement>(null);
 	const handleSaveStateChange = useCallback((state: CanvasSaveState) => {
 		setSaveState(state);
@@ -188,14 +218,27 @@ function CanvasBlockView({ canvasId }: { canvasId: string }) {
 					expanded={expanded}
 					saveState={saveState}
 					buttonRef={headerButtonRef}
-					onToggle={() => setExpanded((current) => !current)}
+					onToggle={() => {
+						setActivated(true);
+						setExpanded((current) => !current);
+					}}
 				/>
 				<div className={cn("min-h-0 flex-1", expanded && "overflow-hidden")}>
-					<StableCanvasSurface
-						canvasId={canvasId}
-						onSaveStateChange={handleSaveStateChange}
-						layoutKey={expanded ? "fullscreen" : "inline"}
-					/>
+					{activated ? (
+						<StableCanvasSurface
+							canvasId={canvasId}
+							onSaveStateChange={handleSaveStateChange}
+							layoutKey={expanded ? "fullscreen" : "inline"}
+						/>
+					) : (
+						<button
+							className="size-full text-muted-foreground"
+							type="button"
+							onClick={() => setActivated(true)}
+						>
+							Load canvas
+						</button>
+					)}
 				</div>
 			</div>
 		</div>

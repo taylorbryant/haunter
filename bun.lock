@@ -106,6 +106,7 @@
   },
   "patchedDependencies": {
     "@blocknote/core@0.57.1": "patches/@blocknote%2Fcore@0.57.1.patch",
+    "@blocknote/react@0.57.1": "patches/@blocknote%2Freact@0.57.1.patch",
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
