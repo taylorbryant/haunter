@@ -437,8 +437,7 @@ export function AgentsPanel() {
 				<div className="flex flex-col gap-1">
 					<h3 className="font-medium text-sm">Connected clients</h3>
 					<p className="text-muted-foreground text-xs">
-						Access profiles are chosen during approval. Disconnect a client to
-						remove it and all of its agents.
+						Disconnect a client to revoke access for all its agents.
 					</p>
 				</div>
 				{query.isPending ? (
@@ -459,7 +458,8 @@ export function AgentsPanel() {
 				  query.data.mcpConnections.length === 0 ? (
 					<div className="rounded-md border border-dashed p-4">
 						<p className="text-muted-foreground text-sm">
-							No clients connected yet.
+							Choose Connect to add a client. Review its access before you
+							approve.
 						</p>
 					</div>
 				) : (

@@ -157,7 +157,7 @@ export function McpConsentCard() {
 				<CardTitle className="text-xl">Connect an MCP client</CardTitle>
 				<CardDescription>
 					Choose what this AI client can do and which workspaces it can access.
-					You can disconnect it at any time in Settings.
+					Disconnect it anytime in Settings → Agents.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-6">
@@ -220,7 +220,7 @@ export function McpConsentCard() {
 						</div>
 
 						<fieldset className="flex flex-col gap-2">
-							<legend className="mb-1 font-medium text-sm">Access</legend>
+							<legend className="mb-1 font-medium text-sm">Agent access</legend>
 							{AGENT_PERMISSION_PROFILE_IDS.map((profileId) => {
 								const definition = AGENT_PERMISSION_PROFILES[profileId];
 								const selected = profile === profileId;
@@ -228,21 +228,21 @@ export function McpConsentCard() {
 									<label
 										key={profileId}
 										className={cn(
-											"relative flex w-full cursor-pointer flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+											"relative flex w-full cursor-pointer flex-col gap-1 rounded-lg border p-3 text-left transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
 											selected
 												? "border-primary bg-primary/5"
 												: "hover:bg-muted/50",
 										)}
 									>
-										<input
-											type="radio"
-											name="mcp-permission-profile"
-											value={profileId}
-											checked={selected}
-											className="sr-only"
-											onChange={() => setProfile(profileId)}
-										/>
-										<span className="font-medium text-sm">
+										<span className="flex items-center gap-2 font-medium text-sm">
+											<input
+												type="radio"
+												name="mcp-permission-profile"
+												value={profileId}
+												checked={selected}
+												className="sr-only forced-colors:not-sr-only"
+												onChange={() => setProfile(profileId)}
+											/>
 											{definition.label}
 										</span>
 										<span className="text-muted-foreground text-xs">
@@ -265,18 +265,16 @@ export function McpConsentCard() {
 									Allow editing in the embedded editor
 								</span>
 								<span className="mt-1 block text-xs text-muted-foreground">
-									Create and edit pages, canvases, and tasks in this client,
-									organize pages and favorites, restore history and recovery
-									copies, publish or revoke public page links, and move pages to
-									trash. This includes removing content or shapes. View only
-									connections stay read-only.
+									{profile === "view"
+										? "Choose View and edit or Full access to enable editing inside this client."
+										: "You can edit and remove content, restore copies, manage public links, move pages to Trash, and permanently delete standalone tasks. Your agent needs Full access to delete those tasks."}
 								</span>
 							</label>
 						</div>
 						<fieldset className="flex flex-col gap-2">
 							<legend className="mb-1 font-medium text-sm">Workspaces</legend>
 							<p className="mb-1 text-muted-foreground text-xs">
-								Current membership and roles are checked again for every action.
+								Your workspace role limits what the agent can do.
 							</p>
 							{workspacesQuery.isPending ? (
 								<p className="rounded-lg border p-3 text-muted-foreground text-sm">
