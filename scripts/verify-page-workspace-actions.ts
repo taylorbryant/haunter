@@ -64,6 +64,7 @@ try {
 		});
 		// Same-turn clicks exercise the synchronous guard before React rerenders.
 		await page
+			.locator('[data-sidebar="sidebar"]')
 			.getByRole("button", { name: "New page", exact: true })
 			.evaluate((button: HTMLButtonElement) => {
 				button.click();
@@ -75,6 +76,7 @@ try {
 			.waitFor();
 		assert.equal(
 			await page
+				.locator('[data-sidebar="sidebar"]')
 				.getByRole("button", { name: "New page", exact: true })
 				.isDisabled(),
 			true,
@@ -123,13 +125,17 @@ try {
 				}),
 			}),
 		);
-		await page.getByRole("button", { name: "New page", exact: true }).click();
+		await page
+			.locator('[data-sidebar="sidebar"]')
+			.getByRole("button", { name: "New page", exact: true })
+			.click();
 		await page.getByRole("alert").first().waitFor();
 		await page.waitForFunction(
 			() => !document.body.innerText.includes("Creating page…"),
 		);
 		assert.equal(
 			await page
+				.locator('[data-sidebar="sidebar"]')
 				.getByRole("button", { name: "New page", exact: true })
 				.isEnabled(),
 			true,

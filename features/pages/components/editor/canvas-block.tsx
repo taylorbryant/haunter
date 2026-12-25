@@ -92,7 +92,7 @@ function focusVisibleCloseButton(container: HTMLElement) {
 
 function CanvasBlockView({ canvasId }: { canvasId: string }) {
 	const [expanded, setExpanded] = useState(false);
-	const [saveState, setSaveState] = useState<CanvasSaveState>("saved");
+	const [saveState, setSaveState] = useState<CanvasSaveState>("loading");
 	const overlayRef = useRef<HTMLDivElement>(null);
 	const [activated, setActivated] = useState(false);
 	const searchParams = useWorkspaceSearchParams();

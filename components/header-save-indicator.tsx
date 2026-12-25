@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useWorkspacePathname as usePathname } from "@/client/workspace-navigation";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
 import { useDraftRegistry } from "@/client/use-draft-registry";
 import { usePageSaveState } from "@/features/pages/client/save-state";
@@ -28,24 +28,29 @@ function useNow(intervalMs: number) {
 	return now;
 }
 
-export function HeaderSaveIndicator({
-	historyEnabled = true,
-}: {
-	historyEnabled?: boolean;
-}) {
+export const PageHistoryContext = createContext<{
+	historyPageId: string | null;
+	setHistoryPageId: (id: string | null) => void;
+} | null>(null);
+
+export function HeaderSaveIndicator() {
 	const pathname = usePathname();
 	const fallbackState = usePageSaveState();
 	const registry = useDraftRegistry();
 	const now = useNow(30_000);
 	const canEdit = useCanEditWorkspace();
-	const [historyPageId, setHistoryPageId] = useState<string | null>(null);
+	const history = useContext(PageHistoryContext);
+	const setHistoryPageId = history?.setHistoryPageId;
 
 	const workspaceId = pathname.match(/^(?:\/embed)?\/w\/([^/]+)/)?.[1] ?? null;
 	const pageId = pathname.match(/\/p\/([^/]+)/)?.[1] ?? null;
 	const { synced } = useWorkspaceRouteSync(workspaceId);
 	const page = useCachedPage(pageId);
 	// A header survives navigation; a history selection belongs to one page.
-	useEffect(() => setHistoryPageId(null), [pageId, workspaceId]);
+	useEffect(
+		() => setHistoryPageId?.(null),
+		[pageId, workspaceId, setHistoryPageId],
+	);
 
 	if (pageId === null) return null;
 	const drafts = registry
@@ -94,7 +99,7 @@ export function HeaderSaveIndicator({
 	const className =
 		"ml-auto shrink-0 whitespace-nowrap text-muted-foreground text-xs tabular-nums";
 	const canOpenHistory =
-		historyEnabled && page !== undefined && canEdit && synced;
+		setHistoryPageId && page !== undefined && canEdit && synced;
 
 	if (!canOpenHistory) {
 		return <span className={className}>{label}</span>;
@@ -111,7 +116,7 @@ export function HeaderSaveIndicator({
 			>
 				{label}
 			</button>
-			{historyPageId === pageId && workspaceId ? (
+			{history?.historyPageId === pageId && workspaceId ? (
 				<PageHistoryDialog
 					key={pageId}
 					pageId={pageId}

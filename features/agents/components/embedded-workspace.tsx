@@ -290,7 +290,12 @@ function WorkspaceShell({
 							beforeRemove,
 						}}
 					/>
-					<SidebarInset className="min-h-0" data-haunter-embedded-workspace>
+					<SidebarInset
+						id="workspace-content"
+						tabIndex={-1}
+						className="min-h-0"
+						data-haunter-embedded-workspace
+					>
 						<WorkspaceHeader>
 							<EmbeddedAppearanceMenu appearance={appearance} />
 							{target.canvasId ? (

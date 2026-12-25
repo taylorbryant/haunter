@@ -25,6 +25,8 @@ function readTaskScope(value: string | null): TaskScope {
 	return value === "mine" ? "mine" : "everyone";
 }
 
+export const metadata = { title: "Tasks · Haunter" };
+
 export default async function TasksPage({
 	params,
 	searchParams,

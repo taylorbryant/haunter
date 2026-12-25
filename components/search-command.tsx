@@ -2,7 +2,7 @@
 
 import { SearchIcon } from "lucide-react";
 import { reportUserError } from "@/client/error-feedback";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
 type DialogComponent =
@@ -10,8 +10,10 @@ type DialogComponent =
 
 /** Sidebar Search and its palette. Shift provides an alternative to host shortcuts. */
 export function SearchCommand({
+	children,
 	preferShiftShortcut = false,
 }: {
+	children: (trigger: ReactNode) => ReactNode;
 	preferShiftShortcut?: boolean;
 }) {
 	const [open, setOpen] = useState(false);
@@ -58,21 +60,24 @@ export function SearchCommand({
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, []);
 
+	const trigger = (
+		<SidebarMenuItem>
+			<SidebarMenuButton
+				tooltip={preferShiftShortcut ? "Search (⇧⌘K)" : "Search (⌘K)"}
+				aria-keyshortcuts="Meta+K Control+K Meta+Shift+K Control+Shift+K"
+				onClick={() => setOpen(true)}
+			>
+				<SearchIcon />
+				<span>Search</span>
+				<span className="ml-auto text-muted-foreground text-xs">
+					{preferShiftShortcut ? "⇧⌘K" : "⌘K"}
+				</span>
+			</SidebarMenuButton>
+		</SidebarMenuItem>
+	);
 	return (
 		<>
-			<SidebarMenuItem>
-				<SidebarMenuButton
-					tooltip={preferShiftShortcut ? "Search (⇧⌘K)" : "Search (⌘K)"}
-					aria-keyshortcuts="Meta+K Control+K Meta+Shift+K Control+Shift+K"
-					onClick={() => setOpen(true)}
-				>
-					<SearchIcon />
-					<span>Search</span>
-					<span className="ml-auto text-muted-foreground text-xs">
-						{preferShiftShortcut ? "⇧⌘K" : "⌘K"}
-					</span>
-				</SidebarMenuButton>
-			</SidebarMenuItem>
+			{children(trigger)}
 			{open && Dialog ? <Dialog open onOpenChange={setOpen} /> : null}
 		</>
 	);

@@ -12,6 +12,8 @@ import {
 import { hasAppAccess } from "@/lib/auth";
 import { getAppRequestContext } from "@/lib/server-react-query";
 
+export const metadata = { title: "Waitlist · Haunter" };
+
 export default async function WaitlistPage() {
 	const ctx = await getAppRequestContext();
 	const session = ctx.auth;

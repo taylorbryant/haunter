@@ -8,6 +8,7 @@ export function formatDueDatePickerAccessibleName({
 	dueTime,
 	reminderOffsetMinutes,
 	today,
+	overdue = false,
 	loading = false,
 	disabled = false,
 }: {
@@ -16,6 +17,7 @@ export function formatDueDatePickerAccessibleName({
 	dueTime: string | null;
 	reminderOffsetMinutes: TaskReminderOffsetMinutes;
 	today: string | null;
+	overdue?: boolean;
 	loading?: boolean;
 	disabled?: boolean;
 }) {
@@ -23,7 +25,8 @@ export function formatDueDatePickerAccessibleName({
 		? "loading"
 		: dueDate && today
 			? [
-					formatDueDateTimeLabel(dueDate, dueTime, parseIsoDate(today)),
+					(overdue ? "Overdue · " : "") +
+						formatDueDateTimeLabel(dueDate, dueTime, parseIsoDate(today)),
 					reminderOffsetMinutes === null
 						? null
 						: formatTaskReminderLabel(reminderOffsetMinutes, dueTime),

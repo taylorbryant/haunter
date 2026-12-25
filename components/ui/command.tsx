@@ -29,6 +29,24 @@ function Command({
 	);
 }
 
+// A software keyboard can shrink the visual viewport without changing dvh.
+function trackCommandViewport(popup: HTMLDivElement | null) {
+	const viewport = window.visualViewport;
+	if (!popup || !viewport) return;
+	function update() {
+		if (!popup || !viewport) return;
+		popup.style.setProperty("--command-height", `${viewport.height}px`);
+		popup.style.setProperty("--command-offset", `${viewport.offsetTop}px`);
+	}
+	update();
+	viewport.addEventListener("resize", update);
+	viewport.addEventListener("scroll", update);
+	return () => {
+		viewport.removeEventListener("resize", update);
+		viewport.removeEventListener("scroll", update);
+	};
+}
+
 function CommandDialog({
 	title = "Command Palette",
 	description = "Search for a command to run...",
@@ -54,8 +72,9 @@ function CommandDialog({
 				<DialogDescription>{description}</DialogDescription>
 			</DialogHeader>
 			<DialogContent
+				ref={trackCommandViewport}
 				className={cn(
-					"top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+					"[--command-height:100dvh] top-[calc(var(--command-offset,0px)+min(var(--command-height)/3,max(0.5rem,var(--command-height)-25rem)))] max-h-[calc(var(--command-height)-1rem)] grid-rows-[minmax(0,1fr)] translate-y-0 overflow-hidden rounded-xl! p-0",
 					className,
 				)}
 				showCloseButton={showCloseButton}
@@ -99,7 +118,7 @@ function CommandList({
 		<CommandPrimitive.List
 			data-slot="command-list"
 			className={cn(
-				"no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
+				"min-h-0 no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
 				className,
 			)}
 			{...props}

@@ -63,65 +63,80 @@ export function WorkspaceSidebar({
 }) {
 	return (
 		<>
+			<a
+				href="#workspace-content"
+				className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:ring-2 focus:ring-ring"
+			>
+				Skip to content
+			</a>
 			<KeyboardShortcutsCommand />
-			<Sidebar className={className}>
-				<SidebarHeader>
-					<div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start">
-						<div className="min-w-0 flex-1 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:flex-none">
-							{workspaceSwitcher}
-						</div>
-						{headerActions ? (
-							<SidebarMenu className="w-fit shrink-0 group-data-[collapsible=icon]:w-full">
-								{headerActions}
+			<SearchCommand preferShiftShortcut={preferShiftShortcut}>
+				{(trigger) => (
+					<Sidebar
+						className={className}
+						role="navigation"
+						aria-label="Workspace"
+					>
+						<SidebarHeader>
+							<div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-start">
+								<div className="min-w-0 flex-1 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:flex-none">
+									{workspaceSwitcher}
+								</div>
+								{headerActions ? (
+									<SidebarMenu className="w-fit shrink-0 group-data-[collapsible=icon]:w-full">
+										{headerActions}
+									</SidebarMenu>
+								) : null}
+							</div>
+
+							<SidebarMenu className="gap-0.5">
+								{trigger}
+								<WorkspaceNavItem workspaceId={workspaceId} section="home" />
+								{showTasks ? (
+									<WorkspaceNavItem
+										workspaceId={workspaceId}
+										section="tasks"
+										prefetch={prefetchDestination}
+									/>
+								) : null}
+								<WorkspaceNavItem
+									workspaceId={workspaceId}
+									section="canvases"
+									prefetch={prefetchDestination}
+								/>
 							</SidebarMenu>
-						) : null}
-					</div>
-					<SidebarMenu className="gap-0.5">
-						<SearchCommand preferShiftShortcut={preferShiftShortcut} />
-						<WorkspaceNavItem workspaceId={workspaceId} section="home" />
-						{showTasks ? (
-							<WorkspaceNavItem
-								workspaceId={workspaceId}
-								section="tasks"
-								prefetch={prefetchDestination}
-							/>
-						) : null}
-						<WorkspaceNavItem
-							workspaceId={workspaceId}
-							section="canvases"
-							prefetch={prefetchDestination}
-						/>
-					</SidebarMenu>
-				</SidebarHeader>
-				<SidebarContent>
-					{workspaceId ? (
-						<Suspense fallback={<PageTreeFallback />}>
-							<WorkspaceShellHydration state={shellState}>
-								<FavoriteItems workspaceId={workspaceId} />
-								<PageTree {...pageTreeProps} workspaceId={workspaceId} />
-							</WorkspaceShellHydration>
-						</Suspense>
-					) : null}
-					{workspaceId || utilityActions ? (
-						<SidebarGroup className="mt-auto">
-							<SidebarGroupContent>
-								<SidebarMenu>
-									{utilityActions}
-									{workspaceId ? (
-										<WorkspaceNavItem
-											workspaceId={workspaceId}
-											section="trash"
-											prefetch={prefetchDestination}
-										/>
-									) : null}
-								</SidebarMenu>
-							</SidebarGroupContent>
-						</SidebarGroup>
-					) : null}
-				</SidebarContent>
-				<SidebarFooter>{footer}</SidebarFooter>
-				<SidebarRail />
-			</Sidebar>
+						</SidebarHeader>
+						<SidebarContent>
+							{workspaceId ? (
+								<Suspense fallback={<PageTreeFallback />}>
+									<WorkspaceShellHydration state={shellState}>
+										<FavoriteItems workspaceId={workspaceId} />
+										<PageTree {...pageTreeProps} workspaceId={workspaceId} />
+									</WorkspaceShellHydration>
+								</Suspense>
+							) : null}
+							{workspaceId || utilityActions ? (
+								<SidebarGroup className="mt-auto">
+									<SidebarGroupContent>
+										<SidebarMenu>
+											{utilityActions}
+											{workspaceId ? (
+												<WorkspaceNavItem
+													workspaceId={workspaceId}
+													section="trash"
+													prefetch={prefetchDestination}
+												/>
+											) : null}
+										</SidebarMenu>
+									</SidebarGroupContent>
+								</SidebarGroup>
+							) : null}
+						</SidebarContent>
+						<SidebarFooter>{footer}</SidebarFooter>
+						<SidebarRail />
+					</Sidebar>
+				)}
+			</SearchCommand>
 		</>
 	);
 }
@@ -151,6 +166,7 @@ function WorkspaceNavItem({
 				render={
 					<WorkspaceLink
 						href={href}
+						aria-current={root && pathname === href ? "page" : undefined}
 						onPointerEnter={warmDestination}
 						onFocus={warmDestination}
 						onClick={() => {

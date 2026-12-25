@@ -1,7 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileTextIcon, ShapesIcon } from "lucide-react";
+import { useCreateDialog } from "@/components/create-dialog-provider";
+import { useCanEditWorkspace } from "@/features/members/client/use-workspace-role";
+import { FileTextIcon, PlusIcon, ShapesIcon } from "lucide-react";
 import { CanvasLink } from "@/features/canvases/components/canvas-link";
 import { PageLink } from "@/features/pages/components/page-link";
 import { useState } from "react";
@@ -84,6 +86,8 @@ function HomeNavigationList({
 
 export function HomeView({ workspaceId }: { workspaceId: string }) {
 	const deviceTime = useDeviceTime();
+	const { openCreatePage } = useCreateDialog();
+	const canEdit = useCanEditWorkspace();
 	const [showAllFavorites, setShowAllFavorites] = useState(false);
 	const pageNavigationQuery = useQuery(usePageNavigationOptions(workspaceId));
 	const canvasNavigationQuery = useQuery(
@@ -122,6 +126,14 @@ export function HomeView({ workspaceId }: { workspaceId: string }) {
 		<WorkspaceScreen className="gap-8 sm:gap-10">
 			<WorkspaceScreenHeader
 				title="Home"
+				actions={
+					canEdit ? (
+						<Button type="button" onClick={openCreatePage}>
+							<PlusIcon data-icon="inline-start" />
+							New page
+						</Button>
+					) : null
+				}
 				description={
 					deviceTime.ready ? (
 						<p>{formatHomeDate(deviceTime.today)}</p>

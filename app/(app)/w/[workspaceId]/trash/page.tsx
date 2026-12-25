@@ -1,14 +1,13 @@
-"use client";
-
-import { use } from "react";
 import { TrashView } from "@/features/pages/components/trash-view";
 
-export default function TrashPage({
+export const metadata = { title: "Trash · Haunter" };
+
+export default async function TrashPage({
 	params,
 }: {
 	params: Promise<{ workspaceId: string }>;
 }) {
-	const { workspaceId } = use(params);
+	const { workspaceId } = await params;
 
 	return <TrashView workspaceId={workspaceId} />;
 }

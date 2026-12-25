@@ -217,7 +217,9 @@ try {
 				}
 				const button =
 					flow === "new"
-						? page.getByRole("button", { name: "New page", exact: true })
+						? page
+								.locator('[data-sidebar="sidebar"]')
+								.getByRole("button", { name: "New page", exact: true })
 						: page.getByRole("option", { name: /^Page/ }).first();
 				await button.waitFor();
 				await button.evaluate((el) =>

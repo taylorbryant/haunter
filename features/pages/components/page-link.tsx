@@ -30,6 +30,7 @@ export function PageLink({
 	return (
 		<WorkspaceLink
 			href={href}
+			aria-current={current ? "page" : undefined}
 			prefetch={current ? false : targeted || prefetch}
 			{...mergeProps<"a">(
 				{

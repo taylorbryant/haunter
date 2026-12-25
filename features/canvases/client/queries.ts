@@ -1,4 +1,5 @@
 import { invalidateWorkspaceSearch } from "@/features/search/client/queries";
+import { ContractError } from "@beignet/core/client";
 import { protectedRefetchInterval } from "@/client/session-recovery";
 import type { ContractUseMutationOptions } from "@beignet/react-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -27,11 +28,22 @@ export function getCanvasQueryOptions(id: string) {
 	};
 }
 
+export function isCanvasUnavailable(error: unknown) {
+	return (
+		error instanceof ContractError &&
+		[400, 403, 404, 410, 422].includes(error.status)
+	);
+}
+
 export function getCanvasMetadataQueryOptions(id: string) {
 	return {
 		...rq(getCanvasMetadata).queryOptions({ path: { id } }),
 		staleTime: 30_000,
-		refetchInterval: protectedRefetchInterval,
+		retry: false,
+		refetchInterval: (query: { state: { error: unknown } }) =>
+			isCanvasUnavailable(query.state.error)
+				? false
+				: protectedRefetchInterval(),
 	};
 }
 

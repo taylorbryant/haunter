@@ -44,6 +44,9 @@ export default function ReadOnlyEditor({
 
 	const editor = useCreateBlockNote({
 		schema: editorSchema,
+		domAttributes: {
+			editor: { role: "document", "aria-label": "Page content" },
+		},
 		extensions: [syntaxHighlightingExtension],
 		resolveFileUrl: shareToken
 			? undefined
@@ -57,6 +60,11 @@ export default function ReadOnlyEditor({
 			: undefined,
 	});
 	useSyncEditorCodeTheme(editor, resolvedTheme);
+	useEffect(() => {
+		// BlockNote adds suggestion attributes even when editing is disabled.
+		editor.domElement?.removeAttribute("aria-autocomplete");
+		editor.domElement?.removeAttribute("aria-haspopup");
+	}, [editor]);
 
 	const view = (
 		<div className="haunter-editor">

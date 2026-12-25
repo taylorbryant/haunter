@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	DownloadIcon,
+	HistoryIcon,
 	FileCode2Icon,
 	MoreHorizontalIcon,
 	Share2Icon,
@@ -13,7 +14,8 @@ import dynamic from "next/dynamic";
 import { useWorkspacePathname as usePathname } from "@/client/workspace-navigation";
 import { useDraftSafeRouter as useRouter } from "@/client/use-draft-safe-router";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
+import { PageHistoryContext } from "@/components/header-save-indicator";
+import { useContext, useEffect, useRef, useState } from "react";
 import { reportUserError } from "@/client/error-feedback";
 import { DestructiveConfirmationDialog } from "@/components/destructive-confirmation-dialog";
 import { ResponsiveDialog } from "@/components/responsive-dialog";
@@ -84,6 +86,7 @@ export function HeaderPageActions({
 	const canEdit = useCanEditWorkspace();
 	const isMobile = useIsMobile();
 	const page = useCachedPage(pageId);
+	const history = useContext(PageHistoryContext);
 	const navigationQuery = useQuery({
 		...usePageNavigationOptions(workspaceId ?? ""),
 		enabled: Boolean(workspaceId && synced),
@@ -111,7 +114,7 @@ export function HeaderPageActions({
 		setTrashError(null);
 	}, [pageId, workspaceId]);
 
-	if (!pageId || !workspaceId || !synced) return null;
+	if (!pageId || !workspaceId || !synced || !page) return null;
 
 	const activePageId = pageId;
 	const activeWorkspaceId = workspaceId;
@@ -286,6 +289,19 @@ export function HeaderPageActions({
 								<Share2Icon />
 								Share
 							</DrawerClose>
+							{history && (
+								<DrawerClose
+									render={
+										<Button
+											variant="ghost"
+											className="h-11 justify-start"
+											onClick={() => history.setHistoryPageId(activePageId)}
+										/>
+									}
+								>
+									<HistoryIcon /> Version history
+								</DrawerClose>
+							)}
 							<DrawerClose
 								render={
 									<Button
@@ -354,6 +370,13 @@ export function HeaderPageActions({
 								<Share2Icon />
 								Share
 							</DropdownMenuItem>
+							{history && (
+								<DropdownMenuItem
+									onClick={() => history.setHistoryPageId(activePageId)}
+								>
+									<HistoryIcon /> Version history
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem
 								disabled={exporting !== null}
 								onClick={() => void exportPage("markdown")}

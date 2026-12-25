@@ -1,10 +1,13 @@
 "use client";
 
 import type { DehydratedState } from "@tanstack/react-query";
-import { type ComponentProps, Suspense } from "react";
+import { type ComponentProps, Suspense, useState } from "react";
 import { WorkspaceShellHydration } from "./workspace-shell-hydration";
 import { HeaderBreadcrumbs } from "@/components/header-breadcrumbs";
-import { HeaderSaveIndicator } from "@/components/header-save-indicator";
+import {
+	HeaderSaveIndicator,
+	PageHistoryContext,
+} from "@/components/header-save-indicator";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -19,6 +22,7 @@ export function WorkspaceHeader({
 	historyEnabled?: boolean;
 	shellState?: Promise<DehydratedState>;
 }) {
+	const [historyPageId, setHistoryPageId] = useState<string | null>(null);
 	return (
 		<header
 			{...props}
@@ -35,8 +39,12 @@ export function WorkspaceHeader({
 			<Suspense fallback={null}>
 				<WorkspaceShellHydration state={shellState}>
 					<HeaderBreadcrumbs />
-					<HeaderSaveIndicator historyEnabled={historyEnabled} />
-					{children}
+					<PageHistoryContext.Provider
+						value={historyEnabled ? { historyPageId, setHistoryPageId } : null}
+					>
+						<HeaderSaveIndicator />
+						{children}
+					</PageHistoryContext.Provider>
 				</WorkspaceShellHydration>
 			</Suspense>
 		</header>

@@ -126,7 +126,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 										<HeaderPageActions />
 										<HeaderCanvasActions />
 									</WorkspaceHeader>
-									<div className="min-w-0 flex-1">{children}</div>
+									<div
+										id="workspace-content"
+										tabIndex={-1}
+										className="min-w-0 flex-1 scroll-mt-12 outline-none"
+									>
+										{children}
+									</div>
 								</SidebarInset>
 							</WaitlistDialogProvider>
 						</SidebarProvider>

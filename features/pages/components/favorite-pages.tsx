@@ -68,6 +68,7 @@ export function FavoriteItems({ workspaceId }: { workspaceId: string }) {
 									render={
 										<Link
 											href={href}
+											aria-current={pathname === href ? "page" : undefined}
 											onClick={() => {
 												if (isMobile) setOpenMobile(false);
 											}}

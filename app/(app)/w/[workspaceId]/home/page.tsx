@@ -19,6 +19,8 @@ import { localDateAndTime } from "@/lib/timezone";
 
 const TODAY_TASK_LIMIT = 200;
 
+export const metadata = { title: "Home · Haunter" };
+
 export default async function HomePage({
 	params,
 }: {

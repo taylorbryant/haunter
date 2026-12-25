@@ -43,6 +43,19 @@ function useDebouncedValue(value: string, delayMs: number) {
 
 const COMMAND_PREFIX = ">";
 
+function SearchMessage({ children }: { children: React.ReactNode }) {
+	return (
+		<div
+			role="option"
+			aria-disabled="true"
+			aria-selected="false"
+			className="py-6 text-center text-muted-foreground text-sm"
+		>
+			{children}
+		</div>
+	);
+}
+
 export function SearchCommandDialog({
 	open,
 	onOpenChange,
@@ -68,17 +81,18 @@ export function SearchCommandDialog({
 		enabled:
 			open && Boolean(workspaceId) && !isCommandMode && debounced.length >= 2,
 	});
+	const includePages = kind === "all" || kind === "page";
 	const navigation = useQuery({
 		...usePageNavigationOptions(workspaceId ?? ""),
-		enabled: open && Boolean(workspaceId) && term.length === 0,
+		enabled: open && Boolean(workspaceId) && includePages && term.length === 0,
 	});
 
 	const searchingCurrentTerm = term.length >= 2 && term === debounced;
-	const recents = navigation.data?.recents ?? [];
+	const recents = includePages ? (navigation.data?.recents ?? []) : [];
 	const recentPages = !term
 		? recents
 		: term.length >= 2 &&
-			  (kind === "all" || kind === "page") &&
+			  includePages &&
 			  (!searchingCurrentTerm || (!search.data && !search.isError))
 			? recents.filter((page) =>
 					(page.title || "Untitled").toLowerCase().includes(term.toLowerCase()),
@@ -122,7 +136,10 @@ export function SearchCommandDialog({
 			initialFocus={inputRef}
 			finalFocus={() => !transfersFocusRef.current}
 		>
-			<Command shouldFilter={false}>
+			<Command
+				label={isCommandMode ? "Commands" : "Search workspace"}
+				shouldFilter={false}
+			>
 				<CommandInput
 					ref={inputRef}
 					maxLength={200}
@@ -136,7 +153,7 @@ export function SearchCommandDialog({
 				/>
 				{!isCommandMode && (
 					<fieldset
-						className="flex gap-1 border-b px-3 py-2"
+						className="flex min-w-0 flex-wrap gap-1 border-b px-1 py-2 sm:px-3"
 						aria-label="Search types"
 					>
 						{(["all", "page", "task", "canvas"] as const).map((value) => (
@@ -144,6 +161,7 @@ export function SearchCommandDialog({
 								key={value}
 								type="button"
 								size="sm"
+								className="max-sm:px-2"
 								variant={kind === value ? "secondary" : "ghost"}
 								aria-pressed={kind === value}
 								onClick={() => setKind(value)}
@@ -185,10 +203,13 @@ export function SearchCommandDialog({
 								</CommandGroup>
 							))
 						) : (
-							<div className="py-6 text-center text-muted-foreground text-sm">
-								No matching commands.
-							</div>
+							<SearchMessage>No matching commands.</SearchMessage>
 						)
+					) : !term && !includePages ? (
+						<SearchMessage>
+							Type at least 2 characters to search{" "}
+							{kind === "task" ? "tasks" : "canvases"}.
+						</SearchMessage>
 					) : !term && navigation.isError ? (
 						<div className="flex flex-col items-center gap-2 py-6 text-center text-destructive text-sm">
 							<p role="alert">Recent pages could not be loaded.</p>
@@ -298,7 +319,7 @@ export function SearchCommandDialog({
 							)}
 						</CommandGroup>
 					) : (
-						<div className="py-6 text-center text-muted-foreground text-sm">
+						<SearchMessage>
 							{!term
 								? navigation.isFetching
 									? "Loading recent pages..."
@@ -308,7 +329,7 @@ export function SearchCommandDialog({
 									: search.isFetching || !searchingCurrentTerm
 										? "Searching..."
 										: "No results found."}
-						</div>
+						</SearchMessage>
 					)}
 				</CommandList>
 			</Command>
