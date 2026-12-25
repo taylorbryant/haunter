@@ -94,7 +94,7 @@
 		"@tldraw/tlschema": "5.7.0",
 		"@tldraw/utils": "5.7.0",
 		"@upstash/redis": "1.41.1",
-		"@vercel/blob": "2.9.0",
+		"@vercel/blob": "3.0.0",
 		"better-auth": "1.7.31",
 		"better-call": "1.4.6",
 		"chrono-node": "2.10.3",
