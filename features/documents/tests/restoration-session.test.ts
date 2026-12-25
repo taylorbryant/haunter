@@ -99,8 +99,11 @@ test.each([
 			await until(() => session.getSnapshot().saved);
 			expect(firstText(session.doc).toString()).toBe("Restored body");
 			expect(session.getSnapshot().generation).toBe(1);
-			// The first request overlaps recovery. The next authenticates generation 1.
-			expect(requestedAtGeneration).toEqual([0, 1]);
+			// An unused current grant can authenticate the restored socket.
+			// A grant behind local storage must be replaced by a fresh request.
+			expect(requestedAtGeneration).toEqual(
+				warmGeneration === 1 ? [0] : [0, 1],
+			);
 		} finally {
 			await session.destroy(() => true);
 			await stopDocumentServer(engine);

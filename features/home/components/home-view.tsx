@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { FileTextIcon, ShapesIcon } from "lucide-react";
-import { WorkspaceLink as Link } from "@/client/workspace-navigation";
+import { CanvasLink } from "@/features/canvases/components/canvas-link";
 import { PageLink } from "@/features/pages/components/page-link";
 import { useState } from "react";
 import { useDeviceTime } from "@/components/device-time-provider";
@@ -41,7 +41,7 @@ function HomeNavigationList({
 	return (
 		<ul className="flex list-none flex-col divide-y">
 			{items.map((item) => {
-				const ItemLink = item.kind === "page" ? PageLink : Link;
+				const ItemLink = item.kind === "page" ? PageLink : CanvasLink;
 				return (
 					<li key={`${item.kind}:${item.id}`} className="text-base sm:text-sm">
 						<ItemLink

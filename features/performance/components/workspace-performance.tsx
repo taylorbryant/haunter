@@ -1,17 +1,26 @@
 "use client";
 
+import { createClient } from "@beignet/core/client";
+import { recordWorkspaceSample } from "../contracts";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { sampleRate, workspaceEntry } from "../client/sample";
 import { watchContent } from "../client/watch-content";
 import type { WorkspaceSample } from "../schemas";
 
-const rate = sampleRate(
-	process.env.NEXT_PUBLIC_PERFORMANCE_SAMPLE_RATE,
-	process.env.NEXT_PUBLIC_VERCEL_ENV === "production",
-);
+// Never trigger interactive session recovery or include the document URL.
+const client = createClient({
+	fetch: ((input, options) =>
+		fetch(input, {
+			...options,
+			credentials: "same-origin",
+			keepalive: true,
+			referrerPolicy: "no-referrer",
+		})) as typeof fetch,
+});
+
 let considered = false;
 
-function selectSample(): WorkspaceSample | null {
+function selectSample(rate: number): WorkspaceSample | null {
 	if (considered || !rate) return null;
 	considered = true;
 	if (
@@ -42,11 +51,17 @@ function selectSample(): WorkspaceSample | null {
 }
 
 /** Sample once per document. Only the entry route labels document-wide vitals. */
-export function WorkspacePerformance() {
+export function WorkspacePerformance({
+	production = process.env.NEXT_PUBLIC_VERCEL_ENV === "production",
+}: { production?: boolean } = {}) {
+	const rate = sampleRate(
+		process.env.NEXT_PUBLIC_PERFORMANCE_SAMPLE_RATE,
+		production,
+	);
 	const [collector, setCollector] = useState<ReactElement | null>(null);
 	const selected = useRef<WorkspaceSample | null>(null);
 	useEffect(() => {
-		selected.current ??= selectSample();
+		selected.current ??= selectSample(rate);
 		const sample = selected.current;
 		if (!sample) return;
 		const path = location.pathname;
@@ -58,15 +73,29 @@ export function WorkspacePerformance() {
 			stop?.();
 			document.removeEventListener("visibilitychange", onVisibility);
 		}
-		function onVisibility() {
-			if (document.visibilityState === "hidden") cleanup();
-		}
+		const onVisibility = () => {
+			if (document.visibilityState !== "hidden") return;
+			cleanup();
+			// Send once, even if the vitals chunk is still downloading. Allow
+			// metrics finalized on visibilitychange to be included.
+			queueMicrotask(() => {
+				void client
+					.endpoint(recordWorkspaceSample)
+					.call({ body: sample })
+					.catch(() => {});
+			});
+		};
 		document.addEventListener("visibilitychange", onVisibility);
-		void import("./workspace-collector").then(({ default: Collector }) => {
-			if (!active || location.pathname !== path) return cleanup();
-			setCollector(<Collector getSample={() => sample} />);
-		}, cleanup);
+		void import("./workspace-collector").then(
+			({ default: Collector }) => {
+				if (!active || location.pathname !== path) return;
+				setCollector(<Collector getSample={() => sample} />);
+			},
+			() => {
+				/* Content timing remains available without Web Vitals. */
+			},
+		);
 		return cleanup;
-	}, []);
+	}, [rate]);
 	return collector;
 }
