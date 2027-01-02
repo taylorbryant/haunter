@@ -25,6 +25,7 @@ import type {
 	TaskReminderCandidate,
 } from "@/features/notifications/ports";
 import {
+	MAX_PUSH_ATTEMPTS,
 	type Notification,
 	NotificationSchema,
 	type PushSubscriptionInput,
@@ -128,7 +129,7 @@ function taskOverdueEntityVersion() {
 function pushAvailable(now: string) {
 	const n = schema.notifications;
 	return and(
-		lt(n.pushAttempts, 3),
+		lt(n.pushAttempts, MAX_PUSH_ATTEMPTS),
 		or(
 			eq(n.pushState, "pending"),
 			and(eq(n.pushState, "sending"), lte(n.pushLeaseUntil, now)),
@@ -712,25 +713,22 @@ export function createDrizzleNotificationRepository(
 		},
 
 		async updatePreferences(userId, input) {
-			const current = await readPreferences(userId);
 			const now = new Date().toISOString();
-			const values = {
-				overdueTasksEnabled:
-					input.overdueTasksEnabled ?? current.overdueTasksEnabled,
-				taskAssignmentsEnabled:
-					input.taskAssignmentsEnabled ?? current.taskAssignmentsEnabled,
-				taskRemindersEnabled:
-					input.taskRemindersEnabled ?? current.taskRemindersEnabled,
-				timezone: input.timezone ?? current.timezone,
-				timezoneConfigured:
-					input.timezone === undefined ? current.timezoneConfigured : true,
+			// Omitted fields use defaults on insert and leave concurrent edits intact on update.
+			const patch = {
+				overdueTasksEnabled: input.overdueTasksEnabled,
+				taskAssignmentsEnabled: input.taskAssignmentsEnabled,
+				taskRemindersEnabled: input.taskRemindersEnabled,
+				timezone: input.timezone,
+				timezoneConfigured: input.timezone === undefined ? undefined : true,
+				updatedAt: now,
 			};
 			const [row] = await db
 				.insert(schema.notificationPreferences)
-				.values({ userId, ...values, createdAt: now, updatedAt: now })
+				.values({ userId, ...patch, createdAt: now })
 				.onConflictDoUpdate({
 					target: schema.notificationPreferences.userId,
-					set: { ...values, updatedAt: now },
+					set: patch,
 				})
 				.returning();
 			if (!row) throw new Error("Failed to update notification preferences");
@@ -1088,6 +1086,32 @@ export function createDrizzleNotificationRepository(
 				.returning();
 			if (row) changedInboxes?.add(row.userId);
 			return row ? toNotification(row) : null;
+		},
+
+		async failExhaustedPushClaims(now, limit) {
+			const n = schema.notifications;
+			const exhausted = db
+				.select({ id: n.id })
+				.from(n)
+				.where(
+					and(
+						eq(n.pushState, "sending"),
+						gte(n.pushAttempts, MAX_PUSH_ATTEMPTS),
+						lte(n.pushLeaseUntil, now),
+					),
+				)
+				.orderBy(n.pushLeaseUntil, n.id)
+				.limit(limit);
+			const result = await db
+				.update(n)
+				.set({
+					pushState: "failed",
+					pushLeaseUntil: null,
+					pushClaimToken: null,
+					pushNextAttemptAt: null,
+				})
+				.where(inArray(n.id, exhausted));
+			return result.rowsAffected;
 		},
 
 		async listPendingPush(now, limit) {

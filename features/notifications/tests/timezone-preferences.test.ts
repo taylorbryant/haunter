@@ -23,6 +23,44 @@ afterEach(async () => {
 });
 
 describe("notification timezone preferences", () => {
+	it("keeps independent preference changes made concurrently", async () => {
+		database = await createTestDatabase();
+		const now = new Date();
+		const userId = "user_concurrent";
+		await database.db.insert(user).values({
+			id: userId,
+			name: "Concurrent User",
+			email: "concurrent@example.com",
+			createdAt: now,
+			updatedAt: now,
+		});
+
+		const inbox = database.repositories.notificationInbox;
+		await Promise.all([
+			inbox.updatePreferences(userId, { taskAssignmentsEnabled: false }),
+			inbox.updatePreferences(userId, { taskRemindersEnabled: false }),
+		]);
+		expect(await inbox.getPreferences(userId)).toEqual({
+			overdueTasksEnabled: true,
+			taskAssignmentsEnabled: false,
+			taskRemindersEnabled: false,
+			timezone: "UTC",
+			timezoneConfigured: false,
+		});
+
+		await Promise.all([
+			inbox.updatePreferences(userId, { timezone: "America/Chicago" }),
+			inbox.updatePreferences(userId, { overdueTasksEnabled: false }),
+		]);
+		expect(await inbox.getPreferences(userId)).toEqual({
+			overdueTasksEnabled: false,
+			taskAssignmentsEnabled: false,
+			taskRemindersEnabled: false,
+			timezone: "America/Chicago",
+			timezoneConfigured: true,
+		});
+	});
+
 	it("initializes once and only changes again through an intentional update", async () => {
 		database = await createTestDatabase();
 		const now = new Date();

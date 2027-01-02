@@ -34,8 +34,14 @@ function groupPending(items: PendingPushNotification[]) {
 }
 
 export async function processOverdueNotifications(ctx: AppContext, at: Date) {
+	const now = at.toISOString();
+	const exhaustedPushClaims =
+		await ctx.ports.notificationInbox.failExhaustedPushClaims(
+			now,
+			DELIVERY_LIMIT,
+		);
 	const rearmed = await ctx.ports.notificationInbox.rearmDueSnoozes(
-		at.toISOString(),
+		now,
 		DELIVERY_LIMIT,
 	);
 	const changedUsers = new Set(rearmed);
@@ -71,10 +77,7 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 		for (const candidate of page.items) {
 			if (!shouldCreateTaskReminder(candidate, at)) continue;
 			if (
-				await ctx.ports.notificationInbox.createTaskReminder(
-					candidate,
-					at.toISOString(),
-				)
+				await ctx.ports.notificationInbox.createTaskReminder(candidate, now)
 			) {
 				remindersCreated += 1;
 				changedUsers.add(candidate.userId);
@@ -96,12 +99,7 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 	let created = 0;
 	for (const candidate of candidates) {
 		if (!isTaskOverdueAt(candidate, at)) continue;
-		if (
-			await ctx.ports.notificationInbox.createOverdue(
-				candidate,
-				at.toISOString(),
-			)
-		) {
+		if (await ctx.ports.notificationInbox.createOverdue(candidate, now)) {
 			created += 1;
 			changedUsers.add(candidate.userId);
 		}
@@ -109,7 +107,7 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 
 	scheduleInboxChanges(ctx.ports, changedUsers);
 	const pending = await ctx.ports.notificationInbox.listPendingPush(
-		at.toISOString(),
+		now,
 		DELIVERY_LIMIT,
 	);
 	let deliveryGroups = 0;
@@ -169,6 +167,7 @@ export async function processOverdueNotifications(ctx: AppContext, at: Date) {
 		reminderCandidates,
 		remindersCreated,
 		snoozesRearmed: rearmed.length,
+		exhaustedPushClaims,
 		deliveryGroups,
 	};
 }

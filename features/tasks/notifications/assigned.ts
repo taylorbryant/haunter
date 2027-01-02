@@ -6,6 +6,7 @@ import {
 } from "@beignet/core/ports";
 import { z } from "zod";
 import {
+	MAX_PUSH_ATTEMPTS,
 	type Notification,
 	TaskAssignedNotificationPayloadSchema,
 } from "@/features/notifications/schemas";
@@ -16,7 +17,7 @@ export const TaskAssignedDeliveryPayloadSchema = z.object({
 	userId: z.string(),
 	workspaceId: z.string(),
 	notificationIds: z.array(z.string().uuid()).min(1),
-	attempt: z.number().int().min(1).max(3),
+	attempt: z.number().int().min(1).max(MAX_PUSH_ATTEMPTS),
 	items: z.array(TaskAssignedNotificationPayloadSchema).min(1),
 });
 
@@ -123,7 +124,7 @@ export const TaskAssignedNotification = defineNotification("tasks.assigned", {
 			if (transientFailure) {
 				await ctx.ports.notificationInbox.finishPush(claim, {
 					state: "failed",
-					nextAttemptAt: payload.attempt >= 3 ? null : retryAt,
+					nextAttemptAt: payload.attempt >= MAX_PUSH_ATTEMPTS ? null : retryAt,
 				});
 				return {
 					channel,

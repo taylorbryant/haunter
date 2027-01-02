@@ -1,12 +1,15 @@
 import { z } from "zod";
-import { TaskOverdueNotificationPayloadSchema } from "@/features/notifications/schemas";
+import {
+	MAX_PUSH_ATTEMPTS,
+	TaskOverdueNotificationPayloadSchema,
+} from "@/features/notifications/schemas";
 import { defineNotification } from "@/lib/notifications";
 
 export const TaskOverdueDeliveryPayloadSchema = z.object({
 	userId: z.string(),
 	workspaceId: z.string(),
 	notificationIds: z.array(z.string().uuid()).min(1),
-	attempt: z.number().int().min(1).max(3),
+	attempt: z.number().int().min(1).max(MAX_PUSH_ATTEMPTS),
 	items: z.array(TaskOverdueNotificationPayloadSchema).min(1),
 });
 
@@ -109,7 +112,7 @@ export const TaskOverdueNotification = defineNotification("tasks.overdue", {
 			if (transientFailure) {
 				await ctx.ports.notificationInbox.finishPush(claim, {
 					state: "failed",
-					nextAttemptAt: payload.attempt >= 3 ? null : retryAt,
+					nextAttemptAt: payload.attempt >= MAX_PUSH_ATTEMPTS ? null : retryAt,
 				});
 				return {
 					channel,

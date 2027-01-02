@@ -12,6 +12,8 @@ export const NotificationKindSchema = z.enum([
 ]);
 export type NotificationKind = z.infer<typeof NotificationKindSchema>;
 
+export const MAX_PUSH_ATTEMPTS = 3;
+
 export const NotificationActionStateSchema = z.enum([
 	"completed",
 	"snoozed",

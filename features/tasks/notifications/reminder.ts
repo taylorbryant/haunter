@@ -1,7 +1,10 @@
 import { z } from "zod";
 import type { AppContext } from "@/app-context";
 import type { PendingPushNotification } from "@/features/notifications/ports";
-import { TaskReminderNotificationPayloadSchema } from "@/features/notifications/schemas";
+import {
+	MAX_PUSH_ATTEMPTS,
+	TaskReminderNotificationPayloadSchema,
+} from "@/features/notifications/schemas";
 import { defineNotification } from "@/lib/notifications";
 
 export {
@@ -15,7 +18,7 @@ export const TaskReminderDeliveryPayloadSchema = z.object({
 	userId: z.string(),
 	workspaceId: z.string(),
 	notificationIds: z.array(z.string().uuid()).min(1),
-	attempt: z.number().int().min(1).max(3),
+	attempt: z.number().int().min(1).max(MAX_PUSH_ATTEMPTS),
 	items: z.array(TaskReminderNotificationPayloadSchema).min(1),
 });
 
@@ -136,7 +139,7 @@ export const TaskReminderNotification = defineNotification("tasks.reminder", {
 				const retryAt = new Date(Date.now() + 60 * MINUTE_MS).toISOString();
 				await ctx.ports.notificationInbox.finishPush(claim, {
 					state: "failed",
-					nextAttemptAt: payload.attempt >= 3 ? null : retryAt,
+					nextAttemptAt: payload.attempt >= MAX_PUSH_ATTEMPTS ? null : retryAt,
 				});
 				return {
 					channel,
