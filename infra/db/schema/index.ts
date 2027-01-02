@@ -762,6 +762,7 @@ export const pageUserState = sqliteTable(
 	},
 	(table) => ({
 		pk: primaryKey({ columns: [table.userId, table.pageId] }),
+		pageIdx: index("page_user_state_page_idx").on(table.pageId),
 		membershipFk: foreignKey({
 			columns: [table.workspaceId, table.userId],
 			foreignColumns: [member.organizationId, member.userId],
@@ -1022,6 +1023,7 @@ export const canvasUserState = sqliteTable(
 	},
 	(table) => ({
 		pk: primaryKey({ columns: [table.userId, table.canvasId] }),
+		canvasIdx: index("canvas_user_state_canvas_idx").on(table.canvasId),
 		membershipFk: foreignKey({
 			columns: [table.workspaceId, table.userId],
 			foreignColumns: [member.organizationId, member.userId],

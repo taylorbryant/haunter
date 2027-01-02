@@ -198,6 +198,9 @@ describe("proactive task reminder schedule", () => {
 		const pending: PendingPushNotification[] = [];
 		const deliveries: unknown[] = [];
 		const notificationInbox = {
+			async failExhaustedPushClaims() {
+				return 0;
+			},
 			async rearmDueSnoozes() {
 				return [item.userId, "another_user"];
 			},
@@ -296,6 +299,9 @@ describe("proactive task reminder schedule", () => {
 		let pagesRead = 0;
 		const created: string[] = [];
 		const notificationInbox = {
+			async failExhaustedPushClaims() {
+				return 0;
+			},
 			async rearmDueSnoozes() {
 				return [];
 			},

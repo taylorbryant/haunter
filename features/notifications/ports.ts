@@ -129,6 +129,8 @@ export interface NotificationRepository {
 		candidate: TaskAssignmentCandidate,
 		createdAt: string,
 	): Promise<Notification | null>;
+	/** Close expired final attempts, including notifications no longer eligible for delivery. */
+	failExhaustedPushClaims(now: string, limit: number): Promise<number>;
 	listPendingPush(
 		now: string,
 		limit: number,

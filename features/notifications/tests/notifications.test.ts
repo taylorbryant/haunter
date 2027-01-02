@@ -47,6 +47,9 @@ function createScheduleFixture(
 	const pending: PendingPushNotification[] = [...(options.pending ?? [])];
 	const deliveries: unknown[] = [];
 	const notificationInbox = {
+		async failExhaustedPushClaims() {
+			return 0;
+		},
 		async rearmDueSnoozes() {
 			return [];
 		},
